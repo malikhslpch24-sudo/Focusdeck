@@ -1,0 +1,3301 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FocusDeck v3.0</title>
+  <style>
+    /* =====================================================================
+       1. TOKENS DE DESIGN (GitHub Dark / Linear)
+    ===================================================================== */
+    :root {
+      --bg-canvas: #0d1117;
+      --bg-surface: #161b22;
+      --bg-hover: #21262d;
+      --bg-inset: #010409;
+      --border: #30363d;
+      --border-muted: #21262d;
+
+      --text-primary: #e6edf3;
+      --text-secondary: #8b949e;
+      --text-muted: #6e7681;
+
+      --green: #2ea043;
+      --green-bright: #3fb950;
+      --green-soft: rgba(63, 185, 80, 0.14);
+
+      --amber: #d29922;
+      --amber-soft: rgba(210, 153, 34, 0.14);
+
+      --blue: #58a6ff;
+      --blue-soft: rgba(88, 166, 255, 0.14);
+
+      --danger: #f85149;
+      --danger-soft: rgba(248, 81, 73, 0.14);
+
+      --discord-bg: #2b2d31;
+      --discord-border: #1e1f22;
+
+      /* Heatmap 5 niveaux */
+      --heat-0: #161b22;
+      --heat-1: #0e4429;
+      --heat-2: #006d32;
+      --heat-3: #26a641;
+      --heat-4: #39d353;
+
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, Helvetica, Arial, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+
+      --radius-sm: 6px;
+      --radius-md: 10px;
+      --radius-lg: 12px;
+      --shadow-elevated: 0 12px 32px rgba(1, 4, 9, 0.55);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg-canvas);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      font-size: 14px;
+      line-height: 1.5;
+      min-height: 100vh;
+      overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    body {
+      display: flex;
+      flex-direction: column;
+    }
+
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: var(--bg-canvas); }
+    ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+    ::-webkit-scrollbar-thumb:hover { background: #484f58; }
+
+    .mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+    .hidden { display: none !important; }
+
+    /* =====================================================================
+       2. HEADER COMPACT & NAVIGATION (4 onglets + badge synchro)
+    ===================================================================== */
+    .app-header {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: rgba(22, 27, 34, 0.92);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .header-inner {
+      max-width: 1220px;
+      margin: 0 auto;
+      padding: 10px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .status-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--green-bright);
+    }
+    .status-dot.pulsing { animation: pulseDot 1.8s ease-in-out infinite; }
+    @keyframes pulseDot { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+
+    .brand-title { font-size: 15px; font-weight: 600; letter-spacing: -0.01em; }
+
+    .badge-version {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      padding: 1px 6px;
+      border-radius: var(--radius-sm);
+      background: var(--bg-canvas);
+      border: 1px solid var(--border);
+      color: var(--text-secondary);
+    }
+
+    .sync-badge {
+      appearance: none;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      padding: 3px 8px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--bg-canvas);
+      color: var(--text-secondary);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: all 0.15s ease;
+    }
+    .sync-badge:hover { color: var(--text-primary); background: var(--bg-hover); }
+    .sync-badge .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--text-muted); }
+    .sync-badge.ok { border-color: rgba(63, 185, 80, 0.45); color: var(--green-bright); background: var(--green-soft); }
+    .sync-badge.ok .dot { background: var(--green-bright); }
+    .sync-badge.syncing { border-color: rgba(88, 166, 255, 0.45); color: var(--blue); background: var(--blue-soft); }
+    .sync-badge.syncing .dot { background: var(--blue); animation: pulseDot 0.9s infinite; }
+    .sync-badge.error { border-color: rgba(248, 81, 73, 0.5); color: var(--danger); background: var(--danger-soft); }
+    .sync-badge.error .dot { background: var(--danger); }
+
+    .nav-tabs {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      background: var(--bg-canvas);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 3px;
+      overflow-x: auto;
+      max-width: 100%;
+    }
+
+    .nav-tab {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      font-family: var(--font-sans);
+      font-size: 12.5px;
+      font-weight: 500;
+      padding: 5px 11px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: background 0.15s ease, color 0.15s ease;
+      white-space: nowrap;
+    }
+    .nav-tab:hover { color: var(--text-primary); background: rgba(255, 255, 255, 0.04); }
+    .nav-tab.active { background: var(--bg-hover); color: var(--text-primary); }
+
+    .header-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .xp-widget {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 185px;
+    }
+
+    .level-pill {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 600;
+      padding: 2px 7px;
+      border-radius: var(--radius-sm);
+      background: var(--green-soft);
+      color: var(--green-bright);
+      border: 1px solid rgba(63, 185, 80, 0.35);
+      white-space: nowrap;
+    }
+
+    .xp-track-wrap { flex: 1; min-width: 108px; }
+    .xp-meta {
+      display: flex;
+      justify-content: space-between;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--text-secondary);
+      margin-bottom: 3px;
+      gap: 6px;
+    }
+
+    .xp-bar {
+      width: 100%;
+      height: 5px;
+      border-radius: 999px;
+      background: var(--bg-canvas);
+      border: 1px solid var(--border-muted);
+      overflow: hidden;
+    }
+
+    .xp-bar-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--green-bright);
+      border-radius: 999px;
+      transition: width 0.3s ease;
+    }
+
+    .icon-btn {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: var(--bg-canvas);
+      color: var(--text-secondary);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      padding: 5px 9px;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.15s ease;
+      white-space: nowrap;
+    }
+    .icon-btn:hover { background: var(--bg-hover); color: var(--text-primary); }
+    .icon-btn.is-active {
+      border-color: rgba(63, 185, 80, 0.5);
+      color: var(--green-bright);
+      background: var(--green-soft);
+    }
+
+    .mini-eq {
+      display: inline-flex;
+      align-items: flex-end;
+      gap: 2px;
+      height: 10px;
+      width: 10px;
+    }
+    .mini-eq span { display: block; width: 2px; background: var(--green-bright); border-radius: 1px; height: 3px; }
+    .mini-eq.playing span:nth-child(1) { animation: eqBar 0.8s ease-in-out infinite; }
+    .mini-eq.playing span:nth-child(2) { animation: eqBar 0.6s ease-in-out 0.15s infinite; }
+    .mini-eq.playing span:nth-child(3) { animation: eqBar 0.9s ease-in-out 0.3s infinite; }
+    @keyframes eqBar { 0%, 100% { height: 3px; } 50% { height: 10px; } }
+
+    /* =====================================================================
+       3. LAYOUT PRINCIPAL & COMPOSANTS
+    ===================================================================== */
+    .app-main {
+      flex: 1;
+      width: 100%;
+      max-width: 1220px;
+      margin: 0 auto;
+      padding: 16px 16px 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .view-panel { display: flex; flex-direction: column; gap: 16px; }
+
+    .card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .card-title { margin: 0; font-size: 14px; font-weight: 600; color: var(--text-primary); }
+    .card-subtitle { margin: 2px 0 0; font-size: 12px; color: var(--text-secondary); }
+
+    .dashboard-grid {
+      display: grid;
+      grid-template-columns: minmax(300px, 5fr) minmax(0, 7fr);
+      gap: 16px;
+      align-items: stretch;
+    }
+    @media (max-width: 900px) { .dashboard-grid { grid-template-columns: 1fr; } }
+
+    .stats-row {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 10px;
+    }
+    @media (max-width: 820px) { .stats-row { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+    @media (max-width: 520px) { .stats-row { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+    .stat-box {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 11px 13px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .stat-label {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-secondary);
+    }
+    .stat-value { font-family: var(--font-mono); font-size: 19px; font-weight: 600; }
+    .stat-value.green { color: var(--green-bright); }
+    .stat-value.amber { color: var(--amber); }
+    .stat-value.blue { color: var(--blue); }
+
+    /* Boutons & champs */
+    .btn {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: var(--bg-canvas);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      font-size: 12.5px;
+      font-weight: 500;
+      padding: 7px 12px;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      transition: all 0.15s ease;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      white-space: nowrap;
+      text-decoration: none;
+    }
+    .btn:hover:not(:disabled) { background: var(--bg-hover); }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-primary { background: var(--green); border-color: var(--green); color: #fff; }
+    .btn-primary:hover:not(:disabled) { background: var(--green-bright); border-color: var(--green-bright); }
+    .btn-amber { background: var(--amber-soft); border-color: rgba(210, 153, 34, 0.45); color: var(--amber); }
+    .btn-amber:hover:not(:disabled) { background: rgba(210, 153, 34, 0.24); }
+    .btn-blue { background: var(--blue-soft); border-color: rgba(88, 166, 255, 0.45); color: var(--blue); }
+    .btn-blue:hover:not(:disabled) { background: rgba(88, 166, 255, 0.24); }
+    .btn-danger { background: var(--danger-soft); border-color: rgba(248, 81, 73, 0.45); color: var(--danger); }
+    .btn-danger:hover:not(:disabled) { background: var(--danger); border-color: var(--danger); color: #fff; }
+    .btn-sm { padding: 4px 9px; font-size: 11.5px; }
+
+    .segmented {
+      display: inline-flex;
+      background: var(--bg-canvas);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 2px;
+      gap: 2px;
+    }
+    .segmented button {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      font-family: var(--font-sans);
+      font-size: 12px;
+      font-weight: 500;
+      padding: 5px 10px;
+      border-radius: 5px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      white-space: nowrap;
+    }
+    .segmented button:hover { color: var(--text-primary); }
+    .segmented button.active { background: var(--bg-hover); color: var(--text-primary); }
+
+    .input, .select {
+      background: var(--bg-canvas);
+      border: 1px solid var(--border);
+      color: var(--text-primary);
+      border-radius: var(--radius-sm);
+      padding: 7px 10px;
+      font-size: 12.5px;
+      font-family: var(--font-sans);
+      outline: none;
+      transition: border-color 0.15s ease;
+    }
+    .input::placeholder { color: var(--text-muted); }
+    .input:focus, .select:focus { border-color: var(--blue); }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--bg-canvas);
+      color: var(--text-secondary);
+    }
+    .pill-green { border-color: rgba(63, 185, 80, 0.4); background: var(--green-soft); color: var(--green-bright); }
+    .pill-amber { border-color: rgba(210, 153, 34, 0.45); background: var(--amber-soft); color: var(--amber); }
+    .pill-blue { border-color: rgba(88, 166, 255, 0.45); background: var(--blue-soft); color: var(--blue); }
+    .pill-danger { border-color: rgba(248, 81, 73, 0.45); background: var(--danger-soft); color: var(--danger); }
+
+    .notice-banner {
+      padding: 9px 12px;
+      border-radius: 8px;
+      font-size: 12px;
+      line-height: 1.45;
+      border: 1px solid rgba(210, 153, 34, 0.4);
+      background: var(--amber-soft);
+      color: #f0c674;
+    }
+    .notice-banner.info {
+      border-color: rgba(88, 166, 255, 0.35);
+      background: var(--blue-soft);
+      color: #a5d6ff;
+    }
+
+    /* =====================================================================
+       4. COIN AMBIANCE PERSISTANT (Toujours monté dans le DOM)
+    ===================================================================== */
+    .ambiance-shell {
+      max-width: 1220px;
+      width: 100%;
+      margin: 12px auto 0;
+      padding: 0 16px;
+    }
+
+    .ambiance-panel {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      overflow: hidden;
+    }
+
+    .ambiance-bar {
+      padding: 9px 15px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      cursor: pointer;
+      user-select: none;
+    }
+    .ambiance-bar:hover { background: rgba(255, 255, 255, 0.02); }
+
+    .ambiance-content {
+      border-top: 1px solid var(--border);
+      padding: 16px;
+      display: grid;
+      grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+      gap: 16px;
+    }
+    @media (max-width: 960px) { .ambiance-content { grid-template-columns: 1fr; } }
+
+    .amb-col { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+    .setup-label {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      color: var(--text-secondary);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    /* Lecteur YouTube */
+    .yt-placeholder {
+      border: 1px dashed var(--border);
+      background: var(--bg-canvas);
+      border-radius: 8px;
+      padding: 20px 14px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      gap: 10px;
+      color: var(--text-secondary);
+      font-size: 12.5px;
+    }
+
+    .yt-frame-wrap {
+      position: relative;
+      width: 100%;
+      padding-top: 56.25%;
+      border-radius: 8px;
+      overflow: hidden;
+      background: var(--bg-inset);
+      border: 1px solid var(--border);
+    }
+    .yt-frame-wrap iframe {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      border: 0;
+    }
+
+    .bookmarks-wrap { display: flex; flex-wrap: wrap; gap: 6px; }
+    .bookmark-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 8px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--bg-canvas);
+      font-size: 11.5px;
+      color: var(--text-primary);
+    }
+    .bookmark-chip button {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--text-primary);
+      cursor: pointer;
+      padding: 0;
+      font-size: 11.5px;
+    }
+    .bookmark-chip .bm-load:hover { color: var(--blue); }
+    .bookmark-chip .bm-del { color: var(--text-muted); font-size: 13px; }
+    .bookmark-chip .bm-del:hover { color: var(--danger); }
+
+    /* Mixeur Web Audio */
+    .mixer-channels { display: flex; flex-direction: column; gap: 7px; }
+    .channel-row {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      background: var(--bg-canvas);
+      border: 1px solid var(--border-muted);
+      border-radius: 8px;
+      padding: 7px 10px;
+    }
+    .channel-name { font-size: 12px; font-weight: 500; min-width: 112px; }
+    .channel-row input[type="range"] { flex: 1; accent-color: var(--green-bright); cursor: pointer; min-width: 60px; }
+
+    /* Lecteur audio local */
+    .local-audio-box {
+      background: var(--bg-canvas);
+      border: 1px solid var(--border-muted);
+      border-radius: 8px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .local-track-title {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: var(--text-primary);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    /* =====================================================================
+       5. MINUTEUR FOCUS & TO-DO LIST
+    ===================================================================== */
+    .timer-presets { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+    .preset-group { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+    .preset-btn {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      padding: 4px 9px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--bg-canvas);
+      color: var(--text-secondary);
+      cursor: pointer;
+    }
+    .preset-btn:hover { color: var(--text-primary); background: var(--bg-hover); }
+    .preset-btn.active { border-color: rgba(63, 185, 80, 0.55); background: var(--green-soft); color: var(--green-bright); }
+
+    .timer-ring-wrap {
+      position: relative;
+      width: 210px;
+      height: 210px;
+      margin: 2px auto;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .timer-ring-wrap svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+    #timer-ring-progress { transition: stroke-dashoffset 0.35s linear, stroke 0.25s ease; }
+
+    .timer-center {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      user-select: none;
+    }
+    .timer-mode-label { font-family: var(--font-mono); font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-secondary); }
+    .timer-digits { font-family: var(--font-mono); font-size: 44px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.1; }
+    .timer-state { font-family: var(--font-mono); font-size: 11px; color: var(--text-muted); margin-top: 5px; }
+
+    .timer-actions { display: flex; gap: 8px; }
+    .timer-actions .btn-main { flex: 1; }
+    .timer-hint { font-family: var(--font-mono); font-size: 11px; color: var(--text-secondary); text-align: center; margin: 0; }
+
+    .task-form-row { display: flex; gap: 8px; flex-wrap: wrap; }
+    .task-title-input { flex: 1 1 200px; min-width: 0; }
+    .task-cat-input { flex: 0 1 115px; min-width: 90px; }
+
+    .task-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      min-height: 220px;
+      max-height: 360px;
+      overflow-y: auto;
+      padding-right: 2px;
+    }
+    .task-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 9px 11px;
+      border-radius: 8px;
+      background: var(--bg-canvas);
+      border: 1px solid var(--border-muted);
+    }
+    .task-item:hover { border-color: var(--border); }
+
+    .task-checkbox {
+      appearance: none;
+      width: 18px;
+      height: 18px;
+      border: 1.5px solid var(--border);
+      border-radius: 5px;
+      background: var(--bg-surface);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .task-checkbox:hover { border-color: var(--green-bright); }
+    .task-checkbox:checked { background: var(--green); border-color: var(--green-bright); }
+    .task-checkbox:checked::after {
+      content: "";
+      width: 5px;
+      height: 9px;
+      border: solid #fff;
+      border-width: 0 2px 2px 0;
+      transform: rotate(45deg) translate(-0.5px, -0.5px);
+    }
+
+    .task-body { flex: 1; min-width: 0; }
+    .task-title { font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .task-title.done { color: var(--text-secondary); text-decoration: line-through; }
+    .task-meta { display: flex; align-items: center; gap: 8px; margin-top: 2px; font-family: var(--font-mono); font-size: 10.5px; }
+    .task-tag { padding: 1px 6px; border-radius: 4px; background: var(--bg-surface); border: 1px solid var(--border); color: var(--text-secondary); }
+    .task-xp { color: var(--green-bright); }
+
+    .task-delete {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 17px;
+      line-height: 1;
+      padding: 4px 7px;
+      border-radius: 5px;
+      cursor: pointer;
+    }
+    .task-delete:hover { color: var(--danger); background: var(--danger-soft); }
+
+    .empty-state {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 24px 14px;
+      border: 1px dashed var(--border);
+      border-radius: 8px;
+      color: var(--text-secondary);
+      font-family: var(--font-mono);
+      font-size: 12px;
+    }
+
+    .card-footer-line {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border-muted);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--text-secondary);
+    }
+
+    /* =====================================================================
+       6. HEATMAP 16 SEMAINES
+    ===================================================================== */
+    .heatmap-scroll { overflow-x: auto; padding-bottom: 4px; }
+    .heatmap-wrap { display: inline-flex; flex-direction: column; gap: 6px; min-width: max-content; }
+    .heatmap-months { display: flex; padding-left: 30px; height: 15px; font-family: var(--font-mono); font-size: 10.5px; color: var(--text-secondary); }
+    .heatmap-body { display: flex; align-items: flex-start; gap: 6px; }
+    .heatmap-days {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      width: 24px;
+      height: 108px;
+      padding: 2px 0;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--text-secondary);
+      user-select: none;
+    }
+    .heatmap-grid { display: grid; grid-auto-flow: column; grid-template-rows: repeat(7, 12px); gap: 4px; }
+    .heat-cell {
+      width: 12px;
+      height: 12px;
+      border-radius: 3px;
+      background: var(--heat-0);
+      border: 1px solid rgba(255, 255, 255, 0.04);
+      cursor: pointer;
+      transition: transform 0.12s ease;
+    }
+    .heat-cell:hover { transform: scale(1.28); position: relative; z-index: 5; }
+    .heat-cell.is-today { outline: 1.5px solid var(--blue); outline-offset: 1px; }
+    .heat-cell.is-future { opacity: 0.35; cursor: default; }
+    .heat-lv-0 { background: var(--heat-0); border-color: var(--border-muted); }
+    .heat-lv-1 { background: var(--heat-1); border-color: transparent; }
+    .heat-lv-2 { background: var(--heat-2); border-color: transparent; }
+    .heat-lv-3 { background: var(--heat-3); border-color: transparent; }
+    .heat-lv-4 { background: var(--heat-4); border-color: transparent; }
+
+    .heatmap-legend {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--text-secondary);
+    }
+    .legend-scale { display: inline-flex; align-items: center; gap: 4px; }
+    .legend-scale .heat-cell { cursor: default; }
+    .legend-scale .heat-cell:hover { transform: none; }
+
+    .heatmap-tooltip {
+      position: fixed;
+      z-index: 60;
+      pointer-events: none;
+      background: var(--bg-inset);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      box-shadow: var(--shadow-elevated);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      line-height: 1.45;
+      color: var(--text-primary);
+    }
+
+    /* =====================================================================
+       7. PAUSE DÉFI
+    ===================================================================== */
+    .challenge-layout {
+      display: grid;
+      grid-template-columns: minmax(0, 8fr) minmax(260px, 4fr);
+      gap: 16px;
+      align-items: start;
+    }
+    @media (max-width: 900px) { .challenge-layout { grid-template-columns: 1fr; } }
+
+    .challenge-setup-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+    @media (max-width: 680px) { .challenge-setup-grid { grid-template-columns: 1fr; } }
+    .setup-group { display: flex; flex-direction: column; gap: 6px; }
+
+    .challenge-arena {
+      background: var(--bg-canvas);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 20px 16px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+      transition: border-color 0.18s ease, box-shadow 0.18s ease;
+    }
+    .challenge-arena.flash-ok { border-color: var(--green-bright); box-shadow: 0 0 0 3px rgba(63, 185, 80, 0.2); }
+    .challenge-arena.flash-bad { border-color: var(--danger); box-shadow: 0 0 0 3px rgba(248, 81, 73, 0.18); }
+
+    .arena-hud { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; font-family: var(--font-mono); font-size: 12px; }
+    .arena-time-bar { width: 100%; height: 5px; border-radius: 999px; background: var(--bg-surface); overflow: hidden; }
+    .arena-time-fill { height: 100%; width: 100%; background: var(--green-bright); transition: width 0.12s linear, background 0.2s ease; }
+
+    .question-prompt { font-family: var(--font-mono); font-size: clamp(26px, 4.5vw, 40px); font-weight: 600; text-align: center; padding: 6px 0; }
+    .question-prompt .q-missing { color: var(--blue); text-decoration: underline; text-underline-offset: 6px; }
+
+    .answer-input-wrap { width: 100%; max-width: 260px; display: flex; }
+    .answer-input {
+      flex: 1;
+      text-align: center;
+      font-family: var(--font-mono);
+      font-size: 22px;
+      font-weight: 600;
+      padding: 9px 12px;
+      border-radius: 8px;
+      background: var(--bg-surface);
+      border: 1.5px solid var(--border);
+      color: var(--text-primary);
+      outline: none;
+    }
+    .answer-input:focus { border-color: var(--blue); }
+
+    .logic-choices { width: 100%; max-width: 440px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+    .choice-btn {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: var(--bg-surface);
+      color: var(--text-primary);
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-family: var(--font-mono);
+      font-size: 16px;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .choice-btn:hover { background: var(--bg-hover); border-color: var(--blue); }
+    .choice-key { font-size: 11px; color: var(--text-secondary); border: 1px solid var(--border); background: var(--bg-canvas); border-radius: 4px; padding: 1px 6px; }
+
+    .feedback-banner { min-height: 22px; font-family: var(--font-mono); font-size: 12px; color: var(--text-secondary); text-align: center; }
+    .feedback-banner.ok { color: var(--green-bright); }
+    .feedback-banner.bad { color: var(--danger); }
+
+    .records-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+    .record-item { background: var(--bg-canvas); border: 1px solid var(--border-muted); border-radius: 8px; padding: 10px 12px; }
+    .record-label { font-family: var(--font-mono); font-size: 10px; text-transform: uppercase; color: var(--text-secondary); }
+    .record-val { font-family: var(--font-mono); font-size: 18px; font-weight: 600; margin-top: 2px; }
+
+    .mini-list { display: flex; flex-direction: column; gap: 6px; }
+    .history-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 7px 10px;
+      border-radius: 7px;
+      background: var(--bg-canvas);
+      border: 1px solid var(--border-muted);
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+    }
+    .mistake-item {
+      padding: 8px 10px;
+      border-radius: 7px;
+      background: var(--bg-canvas);
+      border: 1px solid var(--border-muted);
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    /* =====================================================================
+       8. SYNC & DISCORD
+    ===================================================================== */
+    .sync-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+      gap: 16px;
+      align-items: start;
+    }
+    @media (max-width: 960px) { .sync-grid { grid-template-columns: 1fr; } }
+
+    .form-field { display: flex; flex-direction: column; gap: 5px; }
+    .form-field label { font-family: var(--font-mono); font-size: 11px; color: var(--text-secondary); }
+
+    .switch-row {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      font-size: 12.5px;
+      color: var(--text-primary);
+      cursor: pointer;
+    }
+    .switch-row input[type="checkbox"] { accent-color: var(--green-bright); width: 16px; height: 16px; cursor: pointer; }
+
+    /* Aperçu Embed Discord */
+    .discord-embed {
+      background: var(--discord-bg);
+      border: 1px solid var(--discord-border);
+      border-left: 4px solid var(--green-bright);
+      border-radius: 6px;
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      font-size: 13px;
+    }
+    .discord-title { font-size: 15px; font-weight: 700; color: #ffffff; margin: 0; }
+    .discord-desc { font-size: 12.5px; color: #dbdee1; margin: 0; }
+    .discord-fields {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+    .discord-field-name { font-size: 11.5px; font-weight: 700; color: #f2f3f5; margin-bottom: 2px; }
+    .discord-field-value { font-size: 12.5px; color: #dbdee1; font-family: var(--font-mono); }
+    .discord-ascii {
+      background: #1e1f22;
+      border-radius: 5px;
+      padding: 8px 10px;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: #b5bac1;
+      white-space: pre;
+      overflow-x: auto;
+      margin: 0;
+    }
+    .discord-footer { font-size: 11px; color: #949ba4; }
+
+    .code-preview {
+      background: var(--bg-inset);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: #c9d1d9;
+      max-height: 360px;
+      overflow: auto;
+      white-space: pre;
+      margin: 0;
+      line-height: 1.45;
+    }
+
+    .checklist {
+      margin: 0;
+      padding-left: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 12.5px;
+      color: var(--text-secondary);
+    }
+    .checklist code { font-family: var(--font-mono); color: var(--text-primary); background: var(--bg-canvas); padding: 1px 5px; border-radius: 4px; border: 1px solid var(--border-muted); font-size: 11.5px; }
+
+    .data-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+    @media (max-width: 760px) { .data-grid { grid-template-columns: 1fr; } }
+
+    /* =====================================================================
+       9. TOASTS, MODALE & FOOTER
+    ===================================================================== */
+    .toast-container {
+      position: fixed;
+      right: 16px;
+      bottom: 16px;
+      z-index: 80;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-width: 350px;
+      pointer-events: none;
+    }
+    .toast {
+      pointer-events: auto;
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      box-shadow: var(--shadow-elevated);
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--text-primary);
+      animation: toastSlide 0.2s ease-out;
+    }
+    .toast.green { border-color: rgba(63, 185, 80, 0.55); }
+    .toast.amber { border-color: rgba(210, 153, 34, 0.55); }
+    .toast.blue { border-color: rgba(88, 166, 255, 0.55); }
+    .toast.danger { border-color: rgba(248, 81, 73, 0.55); }
+    .toast-dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; background: var(--green-bright); }
+    .toast.amber .toast-dot { background: var(--amber); }
+    .toast.blue .toast-dot { background: var(--blue); }
+    .toast.danger .toast-dot { background: var(--danger); }
+    @keyframes toastSlide { from { transform: translateY(10px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 90;
+      background: rgba(1, 4, 9, 0.72);
+      backdrop-filter: blur(3px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .modal-box {
+      width: 100%;
+      max-width: 440px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 20px;
+      box-shadow: var(--shadow-elevated);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .modal-title { margin: 0; font-size: 15px; font-weight: 600; }
+    .modal-text { margin: 0; font-size: 13px; color: var(--text-secondary); line-height: 1.5; white-space: pre-line; }
+    .modal-actions { display: flex; justify-content: flex-end; gap: 8px; }
+
+    .app-footer {
+      border-top: 1px solid var(--border);
+      background: var(--bg-canvas);
+      padding: 12px 16px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--text-secondary);
+    }
+    .footer-inner {
+      max-width: 1220px;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- =================================================================
+       HEADER COMPACT
+  ================================================================== -->
+  <header class="app-header">
+    <div class="header-inner">
+      <div class="brand">
+        <span id="status-dot" class="status-dot"></span>
+        <span class="brand-title">FocusDeck</span>
+        <span class="badge-version">v3.0</span>
+        <button type="button" id="header-sync-badge" class="sync-badge" title="Aller à Sync &amp; Discord">
+          <span class="dot"></span>
+          <span id="header-sync-label">Local</span>
+        </button>
+      </div>
+
+      <nav class="nav-tabs" aria-label="Navigation principale">
+        <button type="button" class="nav-tab active" data-tab="dashboard">Dashboard</button>
+        <button type="button" class="nav-tab" data-tab="challenge">Pause défi</button>
+        <button type="button" class="nav-tab" data-tab="sync">Sync &amp; Discord</button>
+        <button type="button" class="nav-tab" data-tab="data">Données</button>
+      </nav>
+
+      <div class="header-right">
+        <div class="xp-widget">
+          <span id="header-level" class="level-pill">LVL 1</span>
+          <div class="xp-track-wrap">
+            <div class="xp-meta">
+              <span id="header-xp-label">0 / 250 XP</span>
+              <span id="header-streak-mini">🔥 0 j</span>
+            </div>
+            <div class="xp-bar">
+              <div id="header-xp-bar" class="xp-bar-fill"></div>
+            </div>
+          </div>
+        </div>
+
+        <button type="button" id="toggle-ambiance-header" class="icon-btn" title="Ouvrir ou replier le Coin Ambiance">
+          <span id="header-eq" class="mini-eq" aria-hidden="true"><span></span><span></span><span></span></span>
+          <span>Ambiance</span>
+        </button>
+
+        <button type="button" id="sound-toggle-btn" class="icon-btn" title="Activer ou couper les effets sonores">
+          <span id="sound-toggle-label">Son: ON</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- =================================================================
+       COIN AMBIANCE PERSISTANT (TOUJOURS MONTÉ DANS LE DOM)
+  ================================================================== -->
+  <div class="ambiance-shell">
+    <section class="ambiance-panel" aria-label="Coin Ambiance">
+      <div id="ambiance-toggle-bar" class="ambiance-bar">
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+          <span id="dock-eq" class="mini-eq" aria-hidden="true"><span></span><span></span><span></span></span>
+          <strong style="font-size:13px;">Coin Ambiance</strong>
+          <span id="ambiance-summary-pill" class="pill">Prêt · YouTube + Audio local + Web Audio</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;">
+          <button type="button" id="ambient-mute-all-btn" class="btn btn-sm">Muet</button>
+          <span id="ambiance-chevron" class="mono" style="font-size:12px;color:var(--text-secondary);">Afficher ▾</span>
+        </div>
+      </div>
+
+      <div id="ambiance-body" class="ambiance-content hidden">
+        <!-- Colonne gauche : Lecteur YouTube corrigé -->
+        <div class="amb-col">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+            <span class="setup-label">Lecteur YouTube intégré</span>
+            <label class="switch-row mono" style="font-size:11px;color:var(--text-secondary);">
+              <input type="checkbox" id="yt-nocookie-toggle" />
+              <span>Mode privé (nocookie)</span>
+            </label>
+          </div>
+
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <input id="yt-url-input" type="text" class="input mono" style="flex:1;min-width:170px;font-size:12px;" placeholder="URL YouTube, playlist, live, shorts ou ID..." />
+            <button type="button" id="yt-load-btn" class="btn btn-primary btn-sm">Lire</button>
+            <button type="button" id="yt-reload-btn" class="btn btn-sm" title="Recharger le lecteur">Recharger</button>
+            <button type="button" id="yt-unload-btn" class="btn btn-sm">Décharger</button>
+          </div>
+
+          <div id="yt-error" class="mono hidden" style="font-size:11px;color:var(--danger);"></div>
+
+          <!-- Bandeau de diagnostic file:// ou origine sandboxée -->
+          <div id="yt-env-warning" class="notice-banner hidden">
+            YouTube bloque parfois la lecture intégrée en fichier local (<code>file://</code>) ou en aperçu intégré (erreur 153). Sur GitHub Pages ou via <code>python -m http.server 8000</code>, l'iframe fonctionne directement — sinon utilise le mini-lecteur externe ci-dessous.
+          </div>
+
+          <!-- Boutons fallback toujours accessibles -->
+          <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+            <button type="button" id="yt-popup-btn" class="btn btn-blue btn-sm">Ouvrir en fenêtre flottante</button>
+            <a id="yt-external-link" href="https://www.youtube.com/watch?v=jfKfPfyJRdk" target="_blank" rel="noopener noreferrer" class="btn btn-sm">Ouvrir sur YouTube ↗</a>
+            <span class="mono" style="font-size:10.5px;color:var(--text-muted);">Favoris modifiables &amp; synchronisés</span>
+          </div>
+
+          <!-- État prêt (iframe non montée par défaut) -->
+          <div id="yt-placeholder" class="yt-placeholder">
+            <span id="yt-placeholder-text">Lecteur en veille pour économiser tes ressources.</span>
+            <button type="button" id="yt-mount-now-btn" class="btn btn-primary btn-sm">Charger le lecteur YouTube</button>
+          </div>
+
+          <!-- Iframe montée à la demande -->
+          <div id="yt-player-container" class="hidden">
+            <div class="yt-frame-wrap">
+              <iframe
+                id="yt-iframe"
+                title="Lecteur YouTube FocusDeck"
+                referrerpolicy="strict-origin-when-cross-origin"
+                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                allowfullscreen
+                loading="lazy"
+              ></iframe>
+            </div>
+          </div>
+
+          <!-- Favoris YouTube -->
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <input id="yt-bm-title" type="text" class="input" style="flex:1;min-width:130px;font-size:12px;" placeholder="Titre du favori..." maxlength="40" />
+            <button type="button" id="yt-bm-save-btn" class="btn btn-sm">+ Ajouter favori</button>
+          </div>
+          <div id="yt-bookmarks-list" class="bookmarks-wrap"></div>
+        </div>
+
+        <!-- Colonne droite : Lecteur audio local + Mixeur Web Audio -->
+        <div class="amb-col">
+          <!-- Lecteur audio local 100 % hors-ligne -->
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+            <span class="setup-label">Lecteur audio local (100 % hors-ligne)</span>
+            <label for="local-audio-input" class="btn btn-blue btn-sm" style="cursor:pointer;">+ Fichiers audio</label>
+            <input id="local-audio-input" type="file" accept="audio/*" multiple class="hidden" />
+          </div>
+
+          <div class="local-audio-box">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+              <span id="local-track-name" class="local-track-title">Aucun fichier chargé (.mp3, .wav, .ogg, .m4a)</span>
+              <span id="local-track-count" class="mono" style="font-size:10.5px;color:var(--text-secondary);">0/0</span>
+            </div>
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+              <button type="button" id="local-prev-btn" class="btn btn-sm" disabled>⏮</button>
+              <button type="button" id="local-play-btn" class="btn btn-primary btn-sm" disabled>Play</button>
+              <button type="button" id="local-next-btn" class="btn btn-sm" disabled>⏭</button>
+              <button type="button" id="local-loop-btn" class="btn btn-sm" title="Boucle">Boucle: OFF</button>
+              <span id="local-time-label" class="mono" style="font-size:11px;color:var(--text-secondary);margin-left:auto;">00:00 / 00:00</span>
+            </div>
+            <input id="local-seek" type="range" min="0" max="100" value="0" style="width:100%;accent-color:var(--blue);" />
+            <div style="display:flex;align-items:center;gap:8px;font-family:var(--font-mono);font-size:11px;color:var(--text-secondary);">
+              <span>Vol.</span>
+              <input id="local-vol" type="range" min="0" max="100" value="80" style="flex:1;accent-color:var(--green-bright);" />
+              <span id="local-vol-label">80%</span>
+            </div>
+            <audio id="local-audio-el" class="hidden"></audio>
+          </div>
+
+          <!-- Mixeur Web Audio API -->
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:4px;">
+            <span class="setup-label">Mixeur d'ambiance (Web Audio API)</span>
+            <div style="display:flex;align-items:center;gap:6px;font-family:var(--font-mono);font-size:11px;color:var(--text-secondary);">
+              <label for="master-volume">Master</label>
+              <input id="master-volume" type="range" min="0" max="100" value="70" style="width:80px;accent-color:var(--blue);" />
+              <span id="master-volume-val">70%</span>
+            </div>
+          </div>
+
+          <div class="mixer-channels">
+            <div class="channel-row" data-channel="brown">
+              <button type="button" class="btn btn-sm ch-toggle" data-channel="brown">OFF</button>
+              <span class="channel-name">Bruit brun</span>
+              <input type="range" class="ch-vol" data-channel="brown" min="0" max="100" value="55" />
+              <span class="mono ch-val" style="font-size:11px;color:var(--text-secondary);min-width:30px;text-align:right;">55%</span>
+            </div>
+            <div class="channel-row" data-channel="rain">
+              <button type="button" class="btn btn-sm ch-toggle" data-channel="rain">OFF</button>
+              <span class="channel-name">Pluie douce</span>
+              <input type="range" class="ch-vol" data-channel="rain" min="0" max="100" value="45" />
+              <span class="mono ch-val" style="font-size:11px;color:var(--text-secondary);min-width:30px;text-align:right;">45%</span>
+            </div>
+            <div class="channel-row" data-channel="vinyl">
+              <button type="button" class="btn btn-sm ch-toggle" data-channel="vinyl">OFF</button>
+              <span class="channel-name">Vinyle lo-fi</span>
+              <input type="range" class="ch-vol" data-channel="vinyl" min="0" max="100" value="30" />
+              <span class="mono ch-val" style="font-size:11px;color:var(--text-secondary);min-width:30px;text-align:right;">30%</span>
+            </div>
+            <div class="channel-row" data-channel="pad">
+              <button type="button" class="btn btn-sm ch-toggle" data-channel="pad">OFF</button>
+              <span class="channel-name">Nappe lo-fi</span>
+              <input type="range" class="ch-vol" data-channel="pad" min="0" max="100" value="35" />
+              <span class="mono ch-val" style="font-size:11px;color:var(--text-secondary);min-width:30px;text-align:right;">35%</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- =================================================================
+       CONTENU PRINCIPAL
+  ================================================================== -->
+  <main class="app-main">
+
+    <!-- ======================= VUE 1 : DASHBOARD ======================= -->
+    <section id="view-dashboard" class="view-panel">
+      <div class="stats-row">
+        <div class="stat-box">
+          <span class="stat-label">XP totale</span>
+          <span id="stat-total-xp" class="stat-value green">0</span>
+        </div>
+        <div class="stat-box">
+          <span class="stat-label">Focus aujourd'hui</span>
+          <span id="stat-today-minutes" class="stat-value">0 min</span>
+        </div>
+        <div class="stat-box">
+          <span class="stat-label">Focus 7 jours</span>
+          <span id="stat-week-minutes" class="stat-value blue">0 min</span>
+        </div>
+        <div class="stat-box">
+          <span class="stat-label">Tâches (7 jours)</span>
+          <span id="stat-week-tasks" class="stat-value">0</span>
+        </div>
+        <div class="stat-box">
+          <span class="stat-label">Record Défi</span>
+          <span id="stat-best-challenge" class="stat-value amber">0</span>
+        </div>
+      </div>
+
+      <div class="dashboard-grid">
+        <!-- Minuteur Focus -->
+        <div class="card">
+          <div class="card-header">
+            <div class="segmented" role="tablist">
+              <button type="button" id="mode-focus-btn" class="active">Focus</button>
+              <button type="button" id="mode-break-btn">Pause</button>
+            </div>
+            <button type="button" id="quick-challenge-btn" class="btn btn-amber btn-sm">Pause défi →</button>
+          </div>
+
+          <div class="timer-presets">
+            <div class="preset-group">
+              <button type="button" class="preset-btn active" data-preset="25-5">25/5</button>
+              <button type="button" class="preset-btn" data-preset="50-10">50/10</button>
+              <button type="button" class="preset-btn" data-preset="custom">Libre</button>
+            </div>
+            <div style="display:flex;align-items:center;gap:6px;">
+              <input id="session-tag-input" type="text" class="input mono" list="task-cat-suggestions" value="Code" maxlength="20" style="width:94px;padding:4px 7px;font-size:11.5px;" title="Matière / tag de la session" placeholder="Tag" />
+              <input id="custom-minutes-input" type="number" min="1" max="180" value="35" class="input mono hidden" style="width:56px;padding:4px 6px;font-size:11.5px;text-align:center;" title="Durée libre en minutes" />
+            </div>
+          </div>
+
+          <div class="timer-ring-wrap">
+            <svg viewBox="0 0 220 220" aria-hidden="true">
+              <circle cx="110" cy="110" r="98" fill="none" stroke="#21262d" stroke-width="5"></circle>
+              <circle id="timer-ring-progress" cx="110" cy="110" r="98" fill="none" stroke="#3fb950" stroke-width="5" stroke-linecap="round" stroke-dasharray="615.75" stroke-dashoffset="0"></circle>
+            </svg>
+            <div class="timer-center">
+              <span id="timer-mode-label" class="timer-mode-label">Focus</span>
+              <span id="timer-display" class="timer-digits">25:00</span>
+              <span id="timer-state-label" class="timer-state">Prêt</span>
+            </div>
+          </div>
+
+          <div class="timer-actions">
+            <button type="button" id="timer-start-pause-btn" class="btn btn-primary btn-main">Démarrer</button>
+            <button type="button" id="timer-reset-btn" class="btn">Réinitialiser</button>
+          </div>
+
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" id="timer-complete-btn" class="btn mono" disabled style="flex:1;font-size:11.5px;">Valider la session</button>
+            <button type="button" id="timer-test-min-btn" class="btn btn-blue btn-sm hidden" title="Ajouter une session test de 1 min">+1 min test</button>
+          </div>
+
+          <p class="timer-hint">2 XP / min · niveau = 1 + ⌊XP / 250⌋</p>
+        </div>
+
+        <!-- To-do list gamifiée -->
+        <div class="card">
+          <div class="card-header">
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <h2 class="card-title">Tâches &amp; objectifs</h2>
+              <span id="tasks-xp-badge" class="pill pill-green">0 XP dispo</span>
+            </div>
+            <div class="segmented" role="tablist">
+              <button type="button" class="filter-btn active" data-filter="all">Toutes (<span id="count-all">0</span>)</button>
+              <button type="button" class="filter-btn" data-filter="active">Actives (<span id="count-active">0</span>)</button>
+              <button type="button" class="filter-btn" data-filter="done">Terminées (<span id="count-done">0</span>)</button>
+            </div>
+          </div>
+
+          <form id="task-form">
+            <div class="task-form-row">
+              <input id="task-title-input" type="text" class="input task-title-input" placeholder="Ajouter une tâche (Entrée pour valider)..." maxlength="120" required />
+              <input id="task-cat-input" type="text" class="input task-cat-input mono" list="task-cat-suggestions" value="Maths" maxlength="24" />
+              <datalist id="task-cat-suggestions">
+                <option value="Maths"></option>
+                <option value="Physique"></option>
+                <option value="Code"></option>
+                <option value="Anglais"></option>
+                <option value="Perso"></option>
+              </datalist>
+              <select id="task-size-input" class="select mono" style="font-size:12px;color:var(--green-bright);">
+                <option value="S">S (+10 XP)</option>
+                <option value="M" selected>M (+25 XP)</option>
+                <option value="L">L (+50 XP)</option>
+              </select>
+              <button type="submit" class="btn btn-primary">+ Ajouter</button>
+            </div>
+          </form>
+
+          <div id="task-list" class="task-list"></div>
+
+          <div class="card-footer-line">
+            <span>Cocher une tâche met à jour l'XP, la heatmap et Discord</span>
+            <button type="button" id="clear-done-btn" class="btn btn-sm hidden">Effacer terminées</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Heatmap 16 semaines -->
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">Assiduité · 16 dernières semaines</h2>
+            <p class="card-subtitle">Activité quotidienne combinée (focus, tâches et pauses défi).</p>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;" class="mono">
+            <span class="pill">Total: <strong id="hm-total-min" style="color:var(--text-primary);margin-left:4px;">0 min</strong></span>
+            <span class="pill">Sessions: <strong id="hm-total-sessions" style="color:var(--text-primary);margin-left:4px;">0</strong></span>
+            <span class="pill">Série: <strong id="hm-streak" style="color:var(--green-bright);margin-left:4px;">0 j</strong></span>
+            <span class="pill">Record: <strong id="hm-best-streak" style="color:var(--blue);margin-left:4px;">0 j</strong></span>
+          </div>
+        </div>
+        <div class="heatmap-scroll">
+          <div class="heatmap-wrap">
+            <div id="heatmap-months" class="heatmap-months"></div>
+            <div class="heatmap-body">
+              <div class="heatmap-days"><span>Lun</span><span>Mer</span><span>Ven</span></div>
+              <div id="heatmap-grid" class="heatmap-grid"></div>
+            </div>
+          </div>
+        </div>
+        <div class="heatmap-legend">
+          <span>112 derniers jours · survole une case</span>
+          <div class="legend-scale">
+            <span>Moins</span>
+            <span class="heat-cell heat-lv-0"></span>
+            <span class="heat-cell heat-lv-1"></span>
+            <span class="heat-cell heat-lv-2"></span>
+            <span class="heat-cell heat-lv-3"></span>
+            <span class="heat-cell heat-lv-4"></span>
+            <span>Plus</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======================= VUE 2 : PAUSE DÉFI ======================= -->
+    <section id="view-challenge" class="view-panel hidden">
+      <div class="challenge-layout">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">Pause défi</h2>
+              <p class="card-subtitle">Sprint calcul mental (validation instantanée) et suites logiques (touches 1–4).</p>
+            </div>
+            <span id="challenge-status-pill" class="pill pill-blue">Prêt</span>
+          </div>
+
+          <div id="challenge-setup-view" style="display:flex;flex-direction:column;gap:14px;">
+            <div class="challenge-setup-grid">
+              <div class="setup-group">
+                <span class="setup-label">Mode</span>
+                <div class="segmented" style="display:grid;grid-template-columns:repeat(3,1fr);">
+                  <button type="button" class="ch-mode-btn active" data-mode="math">Calcul</button>
+                  <button type="button" class="ch-mode-btn" data-mode="logic">Logique</button>
+                  <button type="button" class="ch-mode-btn" data-mode="mix">Mix</button>
+                </div>
+              </div>
+              <div class="setup-group">
+                <span class="setup-label">Durée</span>
+                <div class="segmented" style="display:grid;grid-template-columns:repeat(2,1fr);">
+                  <button type="button" class="ch-dur-btn" data-dur="30">30 s</button>
+                  <button type="button" class="ch-dur-btn active" data-dur="45">45 s</button>
+                </div>
+              </div>
+              <div class="setup-group">
+                <span class="setup-label">Difficulté</span>
+                <div class="segmented" style="display:grid;grid-template-columns:repeat(3,1fr);">
+                  <button type="button" class="ch-diff-btn" data-diff="easy">Facile</button>
+                  <button type="button" class="ch-diff-btn active" data-diff="normal">Normal</button>
+                  <button type="button" class="ch-diff-btn" data-diff="hard">Difficile</button>
+                </div>
+              </div>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button type="button" id="challenge-start-btn" class="btn btn-primary" style="flex:1;padding:10px 16px;">Démarrer le sprint</button>
+              <button type="button" id="challenge-back-dashboard-btn" class="btn">Retour Dashboard</button>
+            </div>
+          </div>
+
+          <div id="challenge-play-view" class="hidden">
+            <div id="challenge-arena" class="challenge-arena">
+              <div class="arena-hud">
+                <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                  <span class="pill">Temps: <strong id="ch-timer" style="color:var(--text-primary);margin-left:3px;">45.0s</strong></span>
+                  <span class="pill pill-green">Score: <strong id="ch-score" style="margin-left:3px;">0</strong></span>
+                </div>
+                <div style="display:flex;gap:6px;">
+                  <span class="pill pill-amber">Combo: <strong id="ch-combo" style="margin-left:3px;">0</strong></span>
+                  <span id="ch-mult-pill" class="pill">x1.0</span>
+                </div>
+              </div>
+              <div class="arena-time-bar"><div id="ch-time-fill" class="arena-time-fill"></div></div>
+              <span id="ch-type-badge" class="pill pill-green">Calcul mental</span>
+              <div id="ch-question" class="question-prompt">12 + 7</div>
+              <div id="ch-logic-choices" class="logic-choices hidden"></div>
+              <div class="answer-input-wrap">
+                <input id="ch-answer-input" type="text" inputmode="numeric" autocomplete="off" class="answer-input" placeholder="Réponse..." />
+              </div>
+              <div id="ch-feedback" class="feedback-banner"></div>
+              <div style="display:flex;gap:8px;">
+                <button type="button" id="ch-skip-btn" class="btn btn-sm">Passer</button>
+                <button type="button" id="ch-quit-btn" class="btn btn-sm btn-danger">Arrêter</button>
+              </div>
+            </div>
+          </div>
+
+          <div id="challenge-result-view" class="hidden" style="display:flex;flex-direction:column;gap:14px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <h3 style="margin:0;font-size:15px;">Bilan du sprint</h3>
+              <span id="ch-record-badge" class="pill pill-amber hidden">Nouveau record !</span>
+            </div>
+            <div class="stats-row" style="grid-template-columns:repeat(4,minmax(0,1fr));">
+              <div class="stat-box"><span class="stat-label">Score</span><span id="res-score" class="stat-value green">0</span></div>
+              <div class="stat-box"><span class="stat-label">Précision</span><span id="res-accuracy" class="stat-value">0%</span></div>
+              <div class="stat-box"><span class="stat-label">Combo max</span><span id="res-combo" class="stat-value amber">0</span></div>
+              <div class="stat-box"><span class="stat-label">XP gagnée</span><span id="res-xp" class="stat-value blue">+0</span></div>
+            </div>
+            <div id="res-mistakes-wrap" class="hidden" style="display:flex;flex-direction:column;gap:6px;">
+              <span class="setup-label">À revoir</span>
+              <div id="res-mistakes-list" class="mini-list"></div>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button type="button" id="res-replay-btn" class="btn btn-primary" style="flex:1;">Rejouer</button>
+              <button type="button" id="res-setup-btn" class="btn">Changer mode</button>
+              <button type="button" id="res-back-focus-btn" class="btn btn-blue">Retour Focus</button>
+            </div>
+          </div>
+        </div>
+
+        <div style="display:flex;flex-direction:column;gap:16px;">
+          <div class="card">
+            <h3 class="card-title">Records personnels</h3>
+            <div class="records-grid">
+              <div class="record-item"><div class="record-label">Best Calcul</div><div id="rec-math" class="record-val" style="color:var(--green-bright);">0</div></div>
+              <div class="record-item"><div class="record-label">Best Logique</div><div id="rec-logic" class="record-val" style="color:var(--blue);">0</div></div>
+              <div class="record-item"><div class="record-label">Parties jouées</div><div id="rec-runs" class="record-val">0</div></div>
+              <div class="record-item"><div class="record-label">XP Défis (7j)</div><div id="rec-week-xp" class="record-val" style="color:var(--amber);">0</div></div>
+            </div>
+          </div>
+          <div class="card">
+            <h3 class="card-title">Derniers runs</h3>
+            <div id="ch-history-list" class="mini-list"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======================= VUE 3 : SYNC & DISCORD ======================= -->
+    <section id="view-sync" class="view-panel hidden">
+      <div class="sync-grid">
+        <!-- Colonne gauche : Config GitHub Gist secret -->
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">Synchronisation GitHub Gist secret</h2>
+              <p class="card-subtitle">Permet la synchro multi-appareils et la lecture par GitHub Actions.</p>
+            </div>
+            <span id="sync-last-time" class="pill">Jamais synchronisé</span>
+          </div>
+
+          <div class="notice-banner info">
+            Sécurité : ton token GitHub (PAT fine-grained ou classic avec scope <code>gist</code>) est stocké <strong>uniquement</strong> dans <code>localStorage</code> sous <code>focusdeck_sync_config</code>. Il n'est jamais inclus dans le JSON exporté ni envoyé dans le Gist.
+          </div>
+
+          <div class="form-field">
+            <label for="sync-token-input">Token GitHub (PAT)</label>
+            <div style="display:flex;gap:6px;">
+              <input id="sync-token-input" type="password" class="input mono" style="flex:1;" placeholder="github_pat_... ou ghp_..." autocomplete="off" />
+              <button type="button" id="sync-toggle-token-btn" class="btn btn-sm">Afficher</button>
+            </div>
+          </div>
+
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+            <div class="form-field">
+              <label for="sync-gist-id-input">ID du Gist secret (vide = créer auto)</label>
+              <input id="sync-gist-id-input" type="text" class="input mono" placeholder="Ex: 8a9b7c6d..." />
+            </div>
+            <div class="form-field">
+              <label for="sync-filename-input">Nom du fichier JSON</label>
+              <input id="sync-filename-input" type="text" class="input mono" value="focusdeck-data.json" />
+            </div>
+          </div>
+
+          <label class="switch-row">
+            <input type="checkbox" id="sync-autosync-toggle" />
+            <span>Auto-sync (Push différé de 3 s après chaque modification)</span>
+          </label>
+
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" id="sync-save-cfg-btn" class="btn">Enregistrer config</button>
+            <button type="button" id="sync-test-btn" class="btn btn-blue">Tester la connexion</button>
+            <button type="button" id="sync-push-btn" class="btn btn-primary">Push vers Gist</button>
+            <button type="button" id="sync-pull-btn" class="btn btn-amber">Pull depuis Gist</button>
+            <button type="button" id="sync-clear-cfg-btn" class="btn btn-danger btn-sm" style="margin-left:auto;">Déconnecter</button>
+          </div>
+
+          <div>
+            <span class="setup-label">Journal des 5 derniers événements</span>
+            <div id="sync-log-list" class="mini-list" style="margin-top:6px;"></div>
+          </div>
+        </div>
+
+        <!-- Colonne droite : Aperçu Embed Discord hebdomadaire -->
+        <div class="card">
+          <div>
+            <h2 class="card-title">Aperçu du bilan hebdomadaire Discord</h2>
+            <p class="card-subtitle">Simule exactement l'embed envoyé par GitHub Actions chaque dimanche soir.</p>
+          </div>
+
+          <div class="discord-embed">
+            <h3 class="discord-title">📊 Bilan FocusDeck de la semaine</h3>
+            <p id="disc-desc" class="discord-desc">Voici ton récap des 7 derniers jours.</p>
+            <div class="discord-fields">
+              <div><div class="discord-field-name">⏱ Focus</div><div id="disc-focus" class="discord-field-value">0 min</div></div>
+              <div><div class="discord-field-name">✨ XP &amp; Niveau</div><div id="disc-xp" class="discord-field-value">LVL 1 (0 XP)</div></div>
+              <div><div class="discord-field-name">✅ Tâches</div><div id="disc-tasks" class="discord-field-value">0 terminées</div></div>
+              <div><div class="discord-field-name">🔥 Série</div><div id="disc-streak" class="discord-field-value">0 jour</div></div>
+              <div><div class="discord-field-name">🏆 Catégorie principale</div><div id="disc-top-tag" class="discord-field-value">—</div></div>
+              <div><div class="discord-field-name">🧠 Pause défi</div><div id="disc-challenge" class="discord-field-value">0 partie</div></div>
+            </div>
+            <pre id="disc-ascii" class="discord-ascii"></pre>
+            <div class="discord-footer">FocusDeck v3.0 · Bilan automatique GitHub Actions</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Kit d'automatisation -->
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">Kit d'automatisation GitHub Actions &amp; Discord</h2>
+            <p class="card-subtitle">Code prêt à copier ou télécharger dans ton dépôt GitHub.</p>
+          </div>
+          <div class="segmented">
+            <button type="button" class="kit-tab active" data-kit="py">scripts/weekly_recap.py</button>
+            <button type="button" class="kit-tab" data-kit="yml">.github/workflows/weekly-recap.yml</button>
+            <button type="button" class="kit-tab" data-kit="guide">Checklist</button>
+          </div>
+        </div>
+
+        <div id="kit-actions-row" style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button type="button" id="kit-copy-btn" class="btn btn-primary btn-sm">Copier le fichier</button>
+          <button type="button" id="kit-download-btn" class="btn btn-blue btn-sm">Télécharger le fichier</button>
+        </div>
+
+        <pre id="kit-code-view" class="code-preview"></pre>
+
+        <div id="kit-guide-view" class="hidden">
+          <ol class="checklist">
+            <li>Héberge ce fichier <code>index.html</code> sur <strong>GitHub Pages</strong> (le lecteur YouTube fonctionnera sans restriction <code>file://</code>).</li>
+            <li>Crée un token GitHub (Fine-grained PAT → <em>Account permissions → Gists: Read and write</em>), colle-le ci-dessus et clique sur <strong>Push vers Gist</strong> pour créer ton Gist secret automatiquement.</li>
+            <li>Sur Discord : <em>Paramètres du salon → Intégrations → Webhooks → Nouveau Webhook</em> et copie l'URL.</li>
+            <li>Dans ton dépôt GitHub (<em>Settings → Secrets and variables → Actions</em>), ajoute : <code>GIST_ID</code>, <code>GIST_TOKEN</code>, <code>GIST_FILENAME</code> (<code>focusdeck-data.json</code>) et <code>DISCORD_WEBHOOK_URL</code>.</li>
+            <li>Ajoute les 2 fichiers ci-contre dans ton dépôt puis lance le workflow manuellement via l'onglet <em>Actions → Weekly FocusDeck Recap → Run workflow</em>.</li>
+          </ol>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======================= VUE 4 : DONNÉES ======================= -->
+    <section id="view-data" class="view-panel hidden">
+      <div class="data-grid">
+        <div class="card">
+          <div>
+            <h2 class="card-title">Sauvegarde, migration &amp; démo</h2>
+            <p class="card-subtitle">Clé locale : <code>focusdeck_data_v3</code> (migration auto depuis v1/v2).</p>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:8px;">
+            <button type="button" id="data-export-btn" class="btn btn-primary">Exporter JSON (backup v3, sans token)</button>
+            <label for="data-import-input" class="btn" style="cursor:pointer;">Importer un fichier JSON (v1 / v2 / v3)</label>
+            <input id="data-import-input" type="file" accept="application/json,.json" class="hidden" />
+            <button type="button" id="data-demo-btn" class="btn btn-blue">Charger démo réaliste (16 semaines)</button>
+            <button type="button" id="data-reset-btn" class="btn btn-danger">Tout effacer (confirmation 2 étapes)</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div>
+            <h2 class="card-title">Aperçu du schéma JSON v3</h2>
+            <p class="card-subtitle">Format exact partagé avec le Gist secret et <code>weekly_recap.py</code>.</p>
+          </div>
+          <pre id="data-json-preview" class="code-preview"></pre>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="app-footer">
+    <div class="footer-inner">
+      <span>FocusDeck v3.0 · HTML/CSS/JS pur · Zéro dépendance externe obligatoire</span>
+      <span>Synchro Gist secret + Embed Discord hebdomadaire</span>
+    </div>
+  </footer>
+
+  <div id="heatmap-tooltip" class="heatmap-tooltip hidden"></div>
+  <div id="toast-container" class="toast-container"></div>
+
+  <div id="confirm-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-box">
+      <h3 id="confirm-title" class="modal-title">Confirmation</h3>
+      <p id="confirm-message" class="modal-text"></p>
+      <div class="modal-actions">
+        <button type="button" id="confirm-cancel-btn" class="btn">Annuler</button>
+        <button type="button" id="confirm-ok-btn" class="btn btn-danger">Confirmer</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      /* =================================================================
+         1. CONSTANTES & UTILITAIRES
+      ================================================================= */
+      const STORAGE_KEY_V3 = 'focusdeck_data_v3';
+      const SYNC_CONFIG_KEY = 'focusdeck_sync_config';
+      const RING_CIRCUMFERENCE = 2 * Math.PI * 98;
+      const HEATMAP_WEEKS = 16;
+      const XP_PER_LEVEL = 250; // Formule unique partagée avec weekly_recap.py
+      const TASK_XP = { S: 10, M: 25, L: 50 };
+
+      const DEFAULT_YT_FAVORITES = [
+        { id: 'fav-lofi', title: 'Lofi Girl (Radio)', url: 'https://www.youtube.com/watch?v=jfKfPfyJRdk' },
+        { id: 'fav-synth', title: 'Synthwave Radio', url: 'https://www.youtube.com/watch?v=4xDzrJKXOOY' },
+      ];
+
+      function escapeHTML(str) {
+        return String(str).replace(/[&<>"']/g, (c) => (
+          { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] || c
+        ));
+      }
+
+      function getLocalDateKey(date = new Date()) {
+        const y = date.getFullYear();
+        const m = String(date.getMonth() + 1).padStart(2, '0');
+        const d = String(date.getDate()).padStart(2, '0');
+        return `${y}-${m}-${d}`;
+      }
+
+      function parseDateKey(key) {
+        const [y, m, d] = key.split('-').map(Number);
+        return new Date(y, m - 1, d);
+      }
+
+      function formatDateFR(date) {
+        return new Intl.DateTimeFormat('fr-FR', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }).format(date);
+      }
+
+      function formatMonthShort(date) {
+        return new Intl.DateTimeFormat('fr-FR', { month: 'short' }).format(date).replace('.', '');
+      }
+
+      function formatMMSS(sec) {
+        const s = Math.max(0, Math.floor(sec));
+        return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+      }
+
+      function computeLevel(xp) {
+        return 1 + Math.floor((Number(xp) || 0) / XP_PER_LEVEL);
+      }
+
+      function randInt(min, max) {
+        return Math.floor(Math.random() * (max - min + 1)) + min;
+      }
+
+      function shuffle(arr) {
+        const c = arr.slice();
+        for (let i = c.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [c[i], c[j]] = [c[j], c[i]];
+        }
+        return c;
+      }
+
+      /* =================================================================
+         2. SCHÉMA v3 & MIGRATION AUTOMATIQUE v1 / v2 -> v3
+      ================================================================= */
+      function createDefaultState() {
+        return {
+          schemaVersion: 3,
+          updatedAt: new Date().toISOString(),
+          xp: 0,
+          sessions: [],
+          tasks: [],
+          daily: {},
+          challenges: { bestMathScore: 0, bestLogicStreak: 0, totalPlayed: 0, history: [] },
+          youtubeFavorites: DEFAULT_YT_FAVORITES.map((f) => ({ ...f })),
+        };
+      }
+
+      function migrateState(raw) {
+        const base = createDefaultState();
+        if (!raw || typeof raw !== 'object') return base;
+
+        const srcDaily = raw.daily || raw.dailyActivity || raw.history || {};
+        const daily = {};
+        if (srcDaily && typeof srcDaily === 'object') {
+          for (const [k, v] of Object.entries(srcDaily)) {
+            daily[k] = {
+              minutes: Number(v?.minutes) || 0,
+              xp: Number(v?.xp) || 0,
+              sessions: Number(v?.sessions) || 0,
+              tasksDone: Number(v?.tasksDone ?? v?.tasks) || 0,
+              challenges: Number(v?.challenges) || 0,
+            };
+          }
+        }
+
+        const tasks = Array.isArray(raw.tasks) ? raw.tasks.map((t) => ({
+          id: String(t.id || `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`),
+          title: String(t.title || ''),
+          tag: String(t.tag || t.category || 'Autre'),
+          size: ['S', 'M', 'L'].includes(t.size) ? t.size : 'M',
+          xp: Number(t.xp) || TASK_XP[t.size] || 25,
+          done: Boolean(t.done),
+          createdAt: t.createdAt ? new Date(t.createdAt).toISOString() : new Date().toISOString(),
+          completedAt: t.completedAt || (t.doneDate ? `${t.doneDate}T12:00:00.000Z` : null),
+        })) : [];
+
+        const sessions = Array.isArray(raw.sessions) ? raw.sessions.map((s) => ({
+          id: String(s.id || `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`),
+          date: s.date || getLocalDateKey(),
+          timestamp: s.timestamp || `${s.date || getLocalDateKey()}T12:00:00.000Z`,
+          minutes: Number(s.minutes) || 0,
+          xp: Number(s.xp) || 0,
+          tag: String(s.tag || 'Focus'),
+          type: s.type || s.mode || 'focus',
+        })) : [];
+
+        const ch = raw.challenges && typeof raw.challenges === 'object' ? raw.challenges : {};
+        const ytFavs = Array.isArray(raw.youtubeFavorites) && raw.youtubeFavorites.length > 0
+          ? raw.youtubeFavorites
+          : (Array.isArray(raw.youtubeBookmarks) && raw.youtubeBookmarks.length > 0
+            ? raw.youtubeBookmarks.map((b) => ({ id: b.id || `${Date.now()}`, title: b.title || 'Favori', url: b.url || '' }))
+            : DEFAULT_YT_FAVORITES.map((f) => ({ ...f })));
+
+        return {
+          schemaVersion: 3,
+          updatedAt: raw.updatedAt || new Date().toISOString(),
+          xp: Number(raw.xp) || 0,
+          sessions,
+          tasks,
+          daily,
+          challenges: {
+            bestMathScore: Number(ch.bestMathScore ?? ch.best?.math) || 0,
+            bestLogicStreak: Number(ch.bestLogicStreak ?? ch.best?.logicStreak) || 0,
+            totalPlayed: Number(ch.totalPlayed ?? ch.totalRuns) || 0,
+            history: Array.isArray(ch.history) ? ch.history.slice(0, 50) : [],
+          },
+          youtubeFavorites: ytFavs,
+        };
+      }
+
+      function loadState() {
+        try {
+          const v3 = localStorage.getItem(STORAGE_KEY_V3);
+          if (v3) return migrateState(JSON.parse(v3));
+          const v2 = localStorage.getItem('focusdeck_data_v2') || localStorage.getItem('focusdeck_data_v1');
+          if (v2) return migrateState(JSON.parse(v2));
+        } catch (err) {}
+        return createDefaultState();
+      }
+
+      let state = loadState();
+      let soundEnabled = true;
+
+      function ensureDay(key = getLocalDateKey()) {
+        if (!state.daily[key]) state.daily[key] = { minutes: 0, xp: 0, sessions: 0, tasksDone: 0, challenges: 0 };
+        return state.daily[key];
+      }
+
+      function saveState(triggerAutoSync = true) {
+        state.updatedAt = new Date().toISOString();
+        try { localStorage.setItem(STORAGE_KEY_V3, JSON.stringify(state)); } catch (err) {}
+        if (triggerAutoSync && syncConfig.autoSync && syncConfig.token && syncConfig.gistId) {
+          scheduleAutoSync();
+        }
+      }
+
+      function computeStreaks() {
+        const isActive = (d) => d && ((d.minutes || 0) > 0 || (d.xp || 0) > 0 || (d.tasksDone || 0) > 0 || (d.challenges || 0) > 0);
+        const today = new Date();
+        today.setHours(0, 0, 0, 0);
+        const cursor = new Date(today);
+        if (!isActive(state.daily[getLocalDateKey(today)])) cursor.setDate(cursor.getDate() - 1);
+
+        let currentStreak = 0;
+        while (isActive(state.daily[getLocalDateKey(cursor)])) {
+          currentStreak++;
+          cursor.setDate(cursor.getDate() - 1);
+        }
+
+        const keys = Object.keys(state.daily).filter((k) => isActive(state.daily[k])).sort();
+        let bestStreak = 0;
+        let run = 0;
+        let prev = null;
+        for (const k of keys) {
+          const d = parseDateKey(k);
+          d.setHours(0, 0, 0, 0);
+          if (prev) {
+            const diff = Math.round((d - prev) / 86400000);
+            run = diff === 1 ? run + 1 : (diff > 1 ? 1 : run);
+          } else {
+            run = 1;
+          }
+          if (run > bestStreak) bestStreak = run;
+          prev = d;
+        }
+        return { currentStreak, bestStreak };
+      }
+
+      function getLast7DaysKeys() {
+        const out = [];
+        const today = new Date();
+        today.setHours(0, 0, 0, 0);
+        for (let i = 6; i >= 0; i--) {
+          const d = new Date(today);
+          d.setDate(today.getDate() - i);
+          out.push(getLocalDateKey(d));
+        }
+        return out;
+      }
+
+      /* =================================================================
+         3. TOASTS, MODALE & ONGLETS
+      ================================================================= */
+      const toastContainer = document.getElementById('toast-container');
+      function showToast(msg, type = 'green') {
+        const el = document.createElement('div');
+        el.className = `toast ${type}`;
+        el.innerHTML = `<span class="toast-dot"></span><span>${escapeHTML(msg)}</span>`;
+        toastContainer.appendChild(el);
+        setTimeout(() => {
+          el.style.transition = 'opacity 0.2s ease, transform 0.2s ease';
+          el.style.opacity = '0';
+          el.style.transform = 'translateY(6px)';
+          setTimeout(() => el.remove(), 220);
+        }, 3200);
+      }
+
+      const confirmModal = document.getElementById('confirm-modal');
+      const confirmTitle = document.getElementById('confirm-title');
+      const confirmMessage = document.getElementById('confirm-message');
+      const confirmOkBtn = document.getElementById('confirm-ok-btn');
+      let confirmCb = null;
+
+      function openConfirm({ title, message, okLabel = 'Confirmer', danger = true, onConfirm }) {
+        confirmTitle.textContent = title;
+        confirmMessage.textContent = message;
+        confirmOkBtn.textContent = okLabel;
+        confirmOkBtn.className = danger ? 'btn btn-danger' : 'btn btn-primary';
+        confirmCb = onConfirm;
+        confirmModal.classList.remove('hidden');
+      }
+      function closeConfirm() { confirmModal.classList.add('hidden'); confirmCb = null; }
+      document.getElementById('confirm-cancel-btn').addEventListener('click', closeConfirm);
+      confirmOkBtn.addEventListener('click', () => {
+        const fn = confirmCb;
+        closeConfirm();
+        if (typeof fn === 'function') fn();
+      });
+      confirmModal.addEventListener('click', (e) => { if (e.target === confirmModal) closeConfirm(); });
+
+      let activeTab = 'dashboard';
+      function switchTab(tab) {
+        activeTab = tab;
+        document.querySelectorAll('.nav-tab').forEach((b) => b.classList.toggle('active', b.dataset.tab === tab));
+        document.getElementById('view-dashboard').classList.toggle('hidden', tab !== 'dashboard');
+        document.getElementById('view-challenge').classList.toggle('hidden', tab !== 'challenge');
+        document.getElementById('view-sync').classList.toggle('hidden', tab !== 'sync');
+        document.getElementById('view-data').classList.toggle('hidden', tab !== 'data');
+        if (tab === 'sync') renderDiscordPreview();
+        if (tab === 'data') renderDataPreview();
+        if (tab === 'challenge') renderChallengeRecords();
+      }
+      document.querySelectorAll('.nav-tab').forEach((b) => b.addEventListener('click', () => switchTab(b.dataset.tab)));
+      document.getElementById('header-sync-badge').addEventListener('click', () => switchTab('sync'));
+
+      /* =================================================================
+         4. COIN AMBIANCE — YOUTUBE CORRIGÉ + AUDIO LOCAL + WEB AUDIO
+      ================================================================= */
+      let ytNoCookie = false;
+      let ytMounted = false;
+      let currentYtInfo = null; // { type: 'video'|'playlist', id: string, rawUrl: string }
+
+      function parseYouTubeInput(input) {
+        const raw = String(input || '').trim();
+        if (!raw) return null;
+
+        // ID vidéo brut (11 chars)
+        if (/^[a-zA-Z0-9_-]{11}$/.test(raw)) {
+          return { type: 'video', id: raw, rawUrl: `https://www.youtube.com/watch?v=${raw}` };
+        }
+        // ID playlist brut (PL / OLAK / UU)
+        if (/^(PL|OLAK|UU)[a-zA-Z0-9_-]{8,}$/.test(raw)) {
+          return { type: 'playlist', id: raw, rawUrl: `https://www.youtube.com/playlist?list=${raw}` };
+        }
+
+        try {
+          const url = new URL(raw.startsWith('http') ? raw : `https://${raw}`);
+          const host = url.hostname.replace(/^(www|m|music)\./, '');
+
+          if (host === 'youtu.be') {
+            const id = url.pathname.slice(1).split('/')[0];
+            if (/^[a-zA-Z0-9_-]{11}$/.test(id)) return { type: 'video', id, rawUrl: raw };
+          }
+          if (host.includes('youtube.com') || host.includes('youtube-nocookie.com')) {
+            const list = url.searchParams.get('list');
+            const v = url.searchParams.get('v');
+            if (url.pathname.startsWith('/playlist') && list) {
+              return { type: 'playlist', id: list, rawUrl: raw };
+            }
+            if (v && /^[a-zA-Z0-9_-]{11}$/.test(v)) {
+              return { type: 'video', id: v, rawUrl: raw };
+            }
+            const m = url.pathname.match(/^\/(?:live|embed|shorts)\/([a-zA-Z0-9_-]{11})/);
+            if (m) return { type: 'video', id: m[1], rawUrl: raw };
+          }
+        } catch (err) {
+          return null;
+        }
+        return null;
+      }
+
+      function buildYouTubeEmbedUrl(info, autoplay = false) {
+        const domain = ytNoCookie ? 'https://www.youtube-nocookie.com' : 'https://www.youtube.com';
+        const ap = autoplay ? '&autoplay=1' : '';
+        if (info.type === 'playlist') {
+          return `${domain}/embed/videoseries?list=${encodeURIComponent(info.id)}&rel=0&modestbranding=1${ap}`;
+        }
+        // Pas d'origin=null ni enablejsapi=1 pour éviter l'Erreur 153 sur file://
+        return `${domain}/embed/${encodeURIComponent(info.id)}?rel=0&modestbranding=1${ap}`;
+      }
+
+      function checkYouTubeEnv() {
+        const isLocal = window.location.protocol === 'file:' || !window.location.origin || window.location.origin === 'null';
+        document.getElementById('yt-env-warning').classList.toggle('hidden', !isLocal);
+      }
+
+      function loadYouTube(rawUrl, autoplay = false) {
+        const errEl = document.getElementById('yt-error');
+        const info = parseYouTubeInput(rawUrl);
+        if (!info) {
+          errEl.textContent = 'Lien YouTube invalide. Formats acceptés : watch?v=, youtu.be/, live/, shorts/, playlist?list=, music.youtube.com ou ID.';
+          errEl.classList.remove('hidden');
+          return false;
+        }
+        errEl.classList.add('hidden');
+        currentYtInfo = info;
+        ytMounted = true;
+
+        const iframe = document.getElementById('yt-iframe');
+        iframe.src = buildYouTubeEmbedUrl(info, autoplay);
+
+        document.getElementById('yt-placeholder').classList.add('hidden');
+        document.getElementById('yt-player-container').classList.remove('hidden');
+        document.getElementById('yt-external-link').href = info.rawUrl;
+        renderAmbianceUI();
+        return true;
+      }
+
+      function unloadYouTube() {
+        ytMounted = false;
+        document.getElementById('yt-iframe').src = '';
+        document.getElementById('yt-player-container').classList.add('hidden');
+        document.getElementById('yt-placeholder').classList.remove('hidden');
+        document.getElementById('yt-error').classList.add('hidden');
+        renderAmbianceUI();
+      }
+
+      function renderYtFavorites() {
+        const list = document.getElementById('yt-bookmarks-list');
+        if (!state.youtubeFavorites.length) {
+          list.innerHTML = '<span class="mono" style="font-size:11px;color:var(--text-muted);">Aucun favori YouTube.</span>';
+          return;
+        }
+        list.innerHTML = '';
+        state.youtubeFavorites.forEach((fav) => {
+          const chip = document.createElement('div');
+          chip.className = 'bookmark-chip';
+          chip.innerHTML = `<button type="button" class="bm-load">${escapeHTML(fav.title)}</button><button type="button" class="bm-del" title="Supprimer">×</button>`;
+          chip.querySelector('.bm-load').addEventListener('click', () => {
+            document.getElementById('yt-url-input').value = fav.url;
+            loadYouTube(fav.url, true);
+          });
+          chip.querySelector('.bm-del').addEventListener('click', () => {
+            state.youtubeFavorites = state.youtubeFavorites.filter((f) => f.id !== fav.id);
+            saveState();
+            renderYtFavorites();
+          });
+          list.appendChild(chip);
+        });
+      }
+
+      document.getElementById('yt-nocookie-toggle').addEventListener('change', (e) => {
+        ytNoCookie = e.target.checked;
+        if (ytMounted && currentYtInfo) {
+          document.getElementById('yt-iframe').src = buildYouTubeEmbedUrl(currentYtInfo, false);
+          showToast(ytNoCookie ? 'Mode youtube-nocookie.com activé' : 'Mode standard youtube.com activé', 'blue');
+        }
+      });
+      document.getElementById('yt-load-btn').addEventListener('click', () => {
+        const val = document.getElementById('yt-url-input').value.trim() || state.youtubeFavorites[0]?.url || 'https://www.youtube.com/watch?v=jfKfPfyJRdk';
+        document.getElementById('yt-url-input').value = val;
+        loadYouTube(val, true);
+      });
+      document.getElementById('yt-mount-now-btn').addEventListener('click', () => {
+        const val = document.getElementById('yt-url-input').value.trim() || state.youtubeFavorites[0]?.url || 'https://www.youtube.com/watch?v=jfKfPfyJRdk';
+        document.getElementById('yt-url-input').value = val;
+        loadYouTube(val, true);
+      });
+      document.getElementById('yt-reload-btn').addEventListener('click', () => {
+        if (currentYtInfo) {
+          document.getElementById('yt-iframe').src = buildYouTubeEmbedUrl(currentYtInfo, false);
+          showToast('Lecteur YouTube rechargé', 'blue');
+        }
+      });
+      document.getElementById('yt-unload-btn').addEventListener('click', unloadYouTube);
+      document.getElementById('yt-popup-btn').addEventListener('click', () => {
+        const raw = document.getElementById('yt-url-input').value.trim() || currentYtInfo?.rawUrl || state.youtubeFavorites[0]?.url || 'https://www.youtube.com/watch?v=jfKfPfyJRdk';
+        const info = parseYouTubeInput(raw);
+        const url = info ? buildYouTubeEmbedUrl(info, true) : raw;
+        window.open(url, 'FocusDeckYouTube', 'width=480,height=320,resizable=yes,scrollbars=no');
+      });
+      document.getElementById('yt-bm-save-btn').addEventListener('click', () => {
+        const url = document.getElementById('yt-url-input').value.trim();
+        const title = document.getElementById('yt-bm-title').value.trim() || 'Favori YouTube';
+        if (!parseYouTubeInput(url)) {
+          showToast('Entre une URL YouTube valide avant de sauvegarder', 'danger');
+          return;
+        }
+        state.youtubeFavorites.push({ id: `fav-${Date.now()}`, title, url });
+        document.getElementById('yt-bm-title').value = '';
+        saveState();
+        renderYtFavorites();
+        showToast('Favori YouTube ajouté', 'green');
+      });
+
+      /* Lecteur Audio Local (100 % hors-ligne) */
+      const localAudioEl = document.getElementById('local-audio-el');
+      let localTracks = []; // { name, url }
+      let localIndex = -1;
+      let localLoop = false;
+
+      function updateLocalUI() {
+        const has = localTracks.length > 0 && localIndex >= 0;
+        document.getElementById('local-prev-btn').disabled = !has;
+        document.getElementById('local-play-btn').disabled = !has;
+        document.getElementById('local-next-btn').disabled = !has;
+        document.getElementById('local-track-count').textContent = has ? `${localIndex + 1}/${localTracks.length}` : '0/0';
+        document.getElementById('local-track-name').textContent = has ? localTracks[localIndex].name : 'Aucun fichier chargé (.mp3, .wav, .ogg, .m4a)';
+        document.getElementById('local-play-btn').textContent = localAudioEl.paused ? 'Play' : 'Pause';
+        renderAmbianceUI();
+      }
+
+      function loadLocalTrack(idx, autoplay = false) {
+        if (idx < 0 || idx >= localTracks.length) return;
+        localIndex = idx;
+        localAudioEl.src = localTracks[idx].url;
+        localAudioEl.volume = Number(document.getElementById('local-vol').value) / 100;
+        if (autoplay) localAudioEl.play().catch(() => {});
+        updateLocalUI();
+      }
+
+      document.getElementById('local-audio-input').addEventListener('change', (e) => {
+        const files = Array.from(e.target.files || []);
+        if (!files.length) return;
+        files.forEach((f) => localTracks.push({ name: f.name, url: URL.createObjectURL(f) }));
+        if (localIndex === -1) loadLocalTrack(0, false);
+        else updateLocalUI();
+        showToast(`${files.length} piste(s) locale(s) ajoutée(s)`, 'blue');
+        e.target.value = '';
+      });
+      document.getElementById('local-play-btn').addEventListener('click', () => {
+        if (localAudioEl.paused) localAudioEl.play().catch(() => {});
+        else localAudioEl.pause();
+        updateLocalUI();
+      });
+      document.getElementById('local-prev-btn').addEventListener('click', () => {
+        if (!localTracks.length) return;
+        loadLocalTrack((localIndex - 1 + localTracks.length) % localTracks.length, !localAudioEl.paused);
+      });
+      document.getElementById('local-next-btn').addEventListener('click', () => {
+        if (!localTracks.length) return;
+        loadLocalTrack((localIndex + 1) % localTracks.length, !localAudioEl.paused);
+      });
+      document.getElementById('local-loop-btn').addEventListener('click', (e) => {
+        localLoop = !localLoop;
+        localAudioEl.loop = localLoop;
+        e.target.textContent = localLoop ? 'Boucle: ON' : 'Boucle: OFF';
+      });
+      document.getElementById('local-vol').addEventListener('input', (e) => {
+        const v = Number(e.target.value);
+        localAudioEl.volume = v / 100;
+        document.getElementById('local-vol-label').textContent = `${v}%`;
+      });
+      localAudioEl.addEventListener('timeupdate', () => {
+        const cur = localAudioEl.currentTime || 0;
+        const dur = localAudioEl.duration || 0;
+        document.getElementById('local-time-label').textContent = `${formatMMSS(cur)} / ${formatMMSS(dur)}`;
+        if (dur > 0) document.getElementById('local-seek').value = Math.round((cur / dur) * 100);
+      });
+      document.getElementById('local-seek').addEventListener('input', (e) => {
+        const dur = localAudioEl.duration || 0;
+        if (dur > 0) localAudioEl.currentTime = (Number(e.target.value) / 100) * dur;
+      });
+      localAudioEl.addEventListener('ended', () => {
+        if (!localLoop && localTracks.length > 1) loadLocalTrack((localIndex + 1) % localTracks.length, true);
+        else updateLocalUI();
+      });
+
+      /* Mixeur Web Audio API */
+      let audioCtx = null;
+      let masterGain = null;
+      const ambientChannels = {
+        brown: { active: false, gain: null, stopper: null, vol: 55 },
+        rain: { active: false, gain: null, stopper: null, vol: 45 },
+        vinyl: { active: false, gain: null, stopper: null, vol: 30 },
+        pad: { active: false, gain: null, stopper: null, vol: 35 },
+      };
+
+      function ensureAudio() {
+        if (!audioCtx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (!AC) return null;
+          audioCtx = new AC();
+          masterGain = audioCtx.createGain();
+          masterGain.gain.value = Number(document.getElementById('master-volume').value) / 100;
+          masterGain.connect(audioCtx.destination);
+        }
+        if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+        return audioCtx;
+      }
+
+      function playSfx(kind, combo = 0) {
+        if (!soundEnabled) return;
+        const ctx = ensureAudio();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+        if (kind === 'task') {
+          const o = ctx.createOscillator(), g = ctx.createGain();
+          o.type = 'sine'; o.frequency.setValueAtTime(523.25, now); o.frequency.exponentialRampToValueAtTime(783.99, now + 0.08);
+          g.gain.setValueAtTime(0.06, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+          o.connect(g); g.connect(ctx.destination); o.start(now); o.stop(now + 0.17);
+        } else if (kind === 'combo') {
+          const o = ctx.createOscillator(), g = ctx.createGain();
+          o.type = 'triangle'; o.frequency.setValueAtTime(440 * Math.pow(1.05946, Math.min(combo, 12)), now);
+          g.gain.setValueAtTime(0.05, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+          o.connect(g); g.connect(ctx.destination); o.start(now); o.stop(now + 0.13);
+        } else if (kind === 'error') {
+          const o = ctx.createOscillator(), g = ctx.createGain();
+          o.type = 'sawtooth'; o.frequency.setValueAtTime(175, now); o.frequency.exponentialRampToValueAtTime(130, now + 0.14);
+          g.gain.setValueAtTime(0.035, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+          o.connect(g); g.connect(ctx.destination); o.start(now); o.stop(now + 0.17);
+        } else if (kind === 'session') {
+          [440, 554.37, 659.25].forEach((f, i) => {
+            const o = ctx.createOscillator(), g = ctx.createGain();
+            o.type = 'triangle'; o.frequency.setValueAtTime(f, now + i * 0.08);
+            g.gain.setValueAtTime(0.001, now + i * 0.08);
+            g.gain.linearRampToValueAtTime(0.06, now + i * 0.08 + 0.03);
+            g.gain.exponentialRampToValueAtTime(0.001, now + i * 0.08 + 0.5);
+            o.connect(g); g.connect(ctx.destination); o.start(now + i * 0.08); o.stop(now + i * 0.08 + 0.52);
+          });
+        }
+      }
+
+      function createNoiseBuffer(ctx, kind) {
+        const size = ctx.sampleRate * 3;
+        const buf = ctx.createBuffer(1, size, ctx.sampleRate);
+        const data = buf.getChannelData(0);
+        if (kind === 'brown') {
+          let last = 0;
+          for (let i = 0; i < size; i++) {
+            const w = Math.random() * 2 - 1;
+            data[i] = (last + 0.02 * w) / 1.02;
+            last = data[i];
+            data[i] *= 3.2;
+          }
+        } else if (kind === 'rain') {
+          let b0 = 0, b1 = 0, b2 = 0;
+          for (let i = 0; i < size; i++) {
+            const w = Math.random() * 2 - 1;
+            b0 = 0.997 * b0 + w * 0.05;
+            b1 = 0.985 * b1 + w * 0.08;
+            b2 = 0.950 * b2 + w * 0.1;
+            data[i] = (b0 + b1 + b2) * 0.25;
+          }
+        } else {
+          for (let i = 0; i < size; i++) {
+            data[i] = (Math.random() > 0.9986 ? (Math.random() * 2 - 1) * 0.85 : 0) + (Math.random() * 2 - 1) * 0.015;
+          }
+        }
+        return buf;
+      }
+
+      function startAmbientChannel(name) {
+        const ctx = ensureAudio();
+        if (!ctx) return;
+        const ch = ambientChannels[name];
+        if (ch.active) return;
+        const gain = ctx.createGain();
+        gain.gain.value = (ch.vol / 100) * 0.35;
+        gain.connect(masterGain);
+
+        if (name === 'pad') {
+          const filter = ctx.createBiquadFilter();
+          filter.type = 'lowpass'; filter.frequency.value = 420; filter.connect(gain);
+          const oscs = [110, 130.81, 164.81, 196].map((f) => {
+            const o = ctx.createOscillator(), og = ctx.createGain();
+            o.type = 'sine'; o.frequency.value = f; og.gain.value = 0.16;
+            o.connect(og); og.connect(filter); o.start(); return o;
+          });
+          ch.stopper = () => oscs.forEach((o) => o.stop());
+        } else {
+          const src = ctx.createBufferSource();
+          src.buffer = createNoiseBuffer(ctx, name);
+          src.loop = true;
+          const filter = ctx.createBiquadFilter();
+          filter.type = name === 'vinyl' ? 'highpass' : 'lowpass';
+          filter.frequency.value = name === 'brown' ? 320 : (name === 'rain' ? 1100 : 900);
+          src.connect(filter); filter.connect(gain); src.start();
+          ch.stopper = () => src.stop();
+        }
+        ch.active = true; ch.gain = gain;
+        renderAmbianceUI();
+      }
+
+      function stopAmbientChannel(name) {
+        const ch = ambientChannels[name];
+        if (!ch.active) return;
+        try { if (ch.stopper) ch.stopper(); if (ch.gain) ch.gain.disconnect(); } catch (err) {}
+        ch.active = false; ch.gain = null; ch.stopper = null;
+        renderAmbianceUI();
+      }
+
+      function renderAmbianceUI() {
+        const activeCount = Object.values(ambientChannels).filter((c) => c.active).length;
+        const localPlaying = !localAudioEl.paused && Boolean(localAudioEl.src);
+        const isPlaying = activeCount > 0 || ytMounted || localPlaying;
+
+        document.getElementById('header-eq').classList.toggle('playing', isPlaying);
+        document.getElementById('dock-eq').classList.toggle('playing', isPlaying);
+        document.getElementById('toggle-ambiance-header').classList.toggle('is-active', isPlaying);
+
+        const pill = document.getElementById('ambiance-summary-pill');
+        const parts = [];
+        if (activeCount) parts.push(`${activeCount} piste(s)`);
+        if (ytMounted) parts.push('YouTube');
+        if (localPlaying) parts.push('Audio local');
+        pill.textContent = parts.length ? parts.join(' + ') : 'Prêt · YouTube + Audio local + Web Audio';
+        pill.className = parts.length ? 'pill pill-green' : 'pill';
+
+        document.querySelectorAll('.ch-toggle').forEach((btn) => {
+          const active = ambientChannels[btn.dataset.channel].active;
+          btn.textContent = active ? 'ON' : 'OFF';
+          btn.className = active ? 'btn btn-sm btn-primary ch-toggle' : 'btn btn-sm ch-toggle';
+        });
+      }
+
+      document.querySelectorAll('.ch-toggle').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const n = btn.dataset.channel;
+          if (ambientChannels[n].active) stopAmbientChannel(n); else startAmbientChannel(n);
+        });
+      });
+      document.querySelectorAll('.ch-vol').forEach((sl) => {
+        sl.addEventListener('input', () => {
+          const n = sl.dataset.channel, v = Number(sl.value);
+          ambientChannels[n].vol = v;
+          if (ambientChannels[n].gain) ambientChannels[n].gain.gain.value = (v / 100) * 0.35;
+          sl.closest('.channel-row').querySelector('.ch-val').textContent = `${v}%`;
+        });
+      });
+      document.getElementById('master-volume').addEventListener('input', (e) => {
+        const v = Number(e.target.value);
+        if (masterGain) masterGain.gain.value = v / 100;
+        document.getElementById('master-volume-val').textContent = `${v}%`;
+      });
+      document.getElementById('ambient-mute-all-btn').addEventListener('click', (e) => {
+        e.stopPropagation();
+        Object.keys(ambientChannels).forEach(stopAmbientChannel);
+        localAudioEl.pause();
+        updateLocalUI();
+        showToast('Audio coupé', 'blue');
+      });
+
+      let ambianceOpen = false;
+      function toggleAmbiancePanel() {
+        ambianceOpen = !ambianceOpen;
+        document.getElementById('ambiance-body').classList.toggle('hidden', !ambianceOpen);
+        document.getElementById('ambiance-chevron').textContent = ambianceOpen ? 'Replier ▴' : 'Afficher ▾';
+      }
+      document.getElementById('ambiance-toggle-bar').addEventListener('click', toggleAmbiancePanel);
+      document.getElementById('toggle-ambiance-header').addEventListener('click', toggleAmbiancePanel);
+      document.getElementById('sound-toggle-btn').addEventListener('click', () => {
+        soundEnabled = !soundEnabled;
+        document.getElementById('sound-toggle-label').textContent = soundEnabled ? 'Son: ON' : 'Son: OFF';
+      });
+
+      /* =================================================================
+         5. MINUTEUR FOCUS & TO-DO LIST
+      ================================================================= */
+      const PRESETS = { '25-5': { focus: 25, break: 5 }, '50-10': { focus: 50, break: 10 } };
+      const timer = { mode: 'focus', preset: '25-5', durationSec: 1500, remainingSec: 1500, elapsedSec: 0, running: false, anchorTs: null, baseSec: 0, id: null };
+
+      function applyTimer(mode, preset) {
+        if (timer.id) { clearInterval(timer.id); timer.id = null; }
+        timer.mode = mode; timer.preset = preset; timer.running = false; timer.anchorTs = null;
+        let mins = preset === 'custom' ? (Math.min(180, Math.max(1, parseInt(document.getElementById('custom-minutes-input').value, 10) || 35))) : PRESETS[preset][mode];
+        timer.durationSec = mins * 60; timer.remainingSec = timer.durationSec; timer.elapsedSec = 0;
+        document.getElementById('mode-focus-btn').classList.toggle('active', mode === 'focus');
+        document.getElementById('mode-break-btn').classList.toggle('active', mode === 'break');
+        document.querySelectorAll('.preset-btn').forEach((b) => b.classList.toggle('active', b.dataset.preset === preset));
+        document.getElementById('custom-minutes-input').classList.toggle('hidden', preset !== 'custom');
+        document.getElementById('timer-test-min-btn').classList.toggle('hidden', preset !== 'custom');
+        renderTimer();
+      }
+
+      function recordFocusSession(minutes) {
+        const key = getLocalDateKey();
+        const tag = document.getElementById('session-tag-input').value.trim() || 'Focus';
+        const earnedXp = minutes * 2;
+        const day = ensureDay(key);
+        state.xp += earnedXp;
+        day.xp += earnedXp;
+        day.minutes += minutes;
+        day.sessions += 1;
+        state.sessions.unshift({ id: `s-${Date.now()}`, date: key, timestamp: new Date().toISOString(), minutes, xp: earnedXp, tag, type: 'focus' });
+        if (state.sessions.length > 200) state.sessions.pop();
+        saveState();
+        playSfx('session');
+        showToast(`+${earnedXp} XP — Focus validé (${minutes} min · ${tag})`, 'green');
+        renderAll();
+      }
+
+      function renderTimer() {
+        const mmss = formatMMSS(timer.remainingSec);
+        document.getElementById('timer-display').textContent = mmss;
+        document.getElementById('timer-mode-label').textContent = timer.mode === 'focus' ? 'Focus' : 'Pause';
+        const ring = document.getElementById('timer-ring-progress');
+        const ratio = timer.durationSec > 0 ? timer.remainingSec / timer.durationSec : 0;
+        ring.style.strokeDashoffset = RING_CIRCUMFERENCE * (1 - ratio);
+        ring.style.stroke = timer.mode === 'focus' ? 'var(--green-bright)' : 'var(--blue)';
+        document.getElementById('timer-start-pause-btn').textContent = timer.running ? 'Pause' : 'Démarrer';
+        document.getElementById('timer-complete-btn').disabled = !(timer.mode === 'focus' && timer.elapsedSec >= 60);
+        document.getElementById('timer-state-label').textContent = timer.running ? 'En cours...' : (timer.elapsedSec > 1 ? 'En pause' : 'Prêt');
+        document.getElementById('status-dot').classList.toggle('pulsing', timer.running);
+        document.title = timer.running ? `${mmss} — FocusDeck` : 'FocusDeck v3.0';
+      }
+
+      function tickTimer() {
+        if (!timer.running) return;
+        const delta = (Date.now() - timer.anchorTs) / 1000;
+        timer.remainingSec = Math.max(0, timer.baseSec - delta);
+        timer.elapsedSec = timer.durationSec - timer.remainingSec;
+        if (timer.remainingSec <= 0) {
+          clearInterval(timer.id); timer.id = null; timer.running = false;
+          if (timer.mode === 'focus') {
+            recordFocusSession(Math.max(1, Math.round(timer.durationSec / 60)));
+            applyTimer('break', timer.preset === 'custom' ? '25-5' : timer.preset);
+          } else {
+            playSfx('session'); showToast('Pause terminée !', 'blue');
+            applyTimer('focus', timer.preset === 'custom' ? '25-5' : timer.preset);
+          }
+          return;
+        }
+        renderTimer();
+      }
+
+      document.getElementById('mode-focus-btn').addEventListener('click', () => applyTimer('focus', timer.preset));
+      document.getElementById('mode-break-btn').addEventListener('click', () => applyTimer('break', timer.preset));
+      document.querySelectorAll('.preset-btn').forEach((b) => b.addEventListener('click', () => applyTimer(timer.mode, b.dataset.preset)));
+      document.getElementById('custom-minutes-input').addEventListener('change', () => applyTimer(timer.mode, 'custom'));
+      document.getElementById('timer-start-pause-btn').addEventListener('click', () => {
+        if (timer.running) { clearInterval(timer.id); timer.id = null; timer.running = false; renderTimer(); }
+        else { timer.running = true; timer.anchorTs = Date.now(); timer.baseSec = timer.remainingSec; timer.id = setInterval(tickTimer, 250); renderTimer(); }
+      });
+      document.getElementById('timer-reset-btn').addEventListener('click', () => applyTimer(timer.mode, timer.preset));
+      document.getElementById('timer-complete-btn').addEventListener('click', () => {
+        const mins = Math.max(1, Math.round(timer.elapsedSec / 60));
+        recordFocusSession(mins);
+        applyTimer('focus', timer.preset);
+      });
+      document.getElementById('timer-test-min-btn').addEventListener('click', () => recordFocusSession(1));
+      document.getElementById('quick-challenge-btn').addEventListener('click', () => switchTab('challenge'));
+
+      /* To-do list */
+      let taskFilter = 'all';
+      function renderTasks() {
+        const all = state.tasks, active = all.filter((t) => !t.done), done = all.filter((t) => t.done);
+        document.getElementById('count-all').textContent = all.length;
+        document.getElementById('count-active').textContent = active.length;
+        document.getElementById('count-done').textContent = done.length;
+        document.getElementById('tasks-xp-badge').textContent = `${active.reduce((s, t) => s + t.xp, 0)} XP dispo`;
+        document.getElementById('clear-done-btn').classList.toggle('hidden', done.length === 0);
+        document.querySelectorAll('.filter-btn').forEach((b) => b.classList.toggle('active', b.dataset.filter === taskFilter));
+
+        const list = taskFilter === 'active' ? active : (taskFilter === 'done' ? done : all);
+        const box = document.getElementById('task-list');
+        if (!list.length) {
+          box.innerHTML = `<div class="empty-state">${all.length ? 'Aucune tâche dans ce filtre.' : 'Ajoute ton premier objectif ci-dessus.'}</div>`;
+          return;
+        }
+        box.innerHTML = '';
+        list.forEach((t) => {
+          const el = document.createElement('div');
+          el.className = 'task-item';
+          el.innerHTML = `
+            <input type="checkbox" class="task-checkbox" ${t.done ? 'checked' : ''} />
+            <div class="task-body">
+              <div class="task-title ${t.done ? 'done' : ''}">${escapeHTML(t.title)}</div>
+              <div class="task-meta"><span class="task-tag">${escapeHTML(t.tag)}</span><span class="task-xp">+${t.xp} XP</span></div>
+            </div>
+            <button type="button" class="task-delete">×</button>
+          `;
+          el.querySelector('.task-checkbox').addEventListener('change', () => {
+            if (!t.done) {
+              const key = getLocalDateKey();
+              const day = ensureDay(key);
+              t.done = true; t.completedAt = new Date().toISOString();
+              state.xp += t.xp; day.xp += t.xp; day.tasksDone += 1;
+              playSfx('task'); showToast(`+${t.xp} XP — Tâche terminée`, 'green');
+            } else {
+              const key = t.completedAt ? getLocalDateKey(new Date(t.completedAt)) : getLocalDateKey();
+              const day = ensureDay(key);
+              t.done = false; t.completedAt = null;
+              state.xp = Math.max(0, state.xp - t.xp); day.xp = Math.max(0, day.xp - t.xp); day.tasksDone = Math.max(0, day.tasksDone - 1);
+            }
+            saveState(); renderAll();
+          });
+          el.querySelector('.task-delete').addEventListener('click', () => {
+            state.tasks = state.tasks.filter((x) => x.id !== t.id);
+            saveState(); renderAll();
+          });
+          box.appendChild(el);
+        });
+      }
+      document.getElementById('task-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const inp = document.getElementById('task-title-input');
+        const title = inp.value.trim(); if (!title) return;
+        const tag = document.getElementById('task-cat-input').value.trim() || 'Autre';
+        const size = document.getElementById('task-size-input').value;
+        state.tasks.unshift({ id: `t-${Date.now()}`, title, tag, size, xp: TASK_XP[size] || 25, done: false, createdAt: new Date().toISOString(), completedAt: null });
+        inp.value = ''; saveState(); renderAll();
+      });
+      document.querySelectorAll('.filter-btn').forEach((b) => b.addEventListener('click', () => { taskFilter = b.dataset.filter; renderTasks(); }));
+      document.getElementById('clear-done-btn').addEventListener('click', () => { state.tasks = state.tasks.filter((t) => !t.done); saveState(); renderTasks(); });
+
+      /* Header, Stats & Heatmap */
+      const tooltip = document.getElementById('heatmap-tooltip');
+      function showTooltip(ev, d, entry) {
+        tooltip.innerHTML = `<div style="font-weight:600;">${formatDateFR(d)}</div><div style="color:var(--green-bright);">${entry.xp || 0} XP</div><div style="color:var(--text-secondary);">${entry.minutes || 0} min · ${entry.sessions || 0} sess · ${entry.tasksDone || 0} tâches · ${entry.challenges || 0} défis</div>`;
+        tooltip.classList.remove('hidden');
+        tooltip.style.left = `${Math.min(window.innerWidth - 220, ev.clientX + 12)}px`;
+        tooltip.style.top = `${Math.max(10, ev.clientY - 68)}px`;
+      }
+
+      function renderHeaderAndStats() {
+        const lvl = computeLevel(state.xp);
+        const prog = state.xp % XP_PER_LEVEL;
+        const { currentStreak, bestStreak } = computeStreaks();
+        document.getElementById('header-level').textContent = `LVL ${lvl}`;
+        document.getElementById('header-xp-label').textContent = `${prog} / ${XP_PER_LEVEL} XP`;
+        document.getElementById('header-streak-mini').textContent = `🔥 ${currentStreak} j`;
+        document.getElementById('header-xp-bar').style.width = `${(prog / XP_PER_LEVEL) * 100}%`;
+
+        const keys7 = getLast7DaysKeys();
+        const weekMin = keys7.reduce((s, k) => s + (state.daily[k]?.minutes || 0), 0);
+        const weekTasks = keys7.reduce((s, k) => s + (state.daily[k]?.tasksDone || 0), 0);
+        const today = state.daily[getLocalDateKey()] || {};
+
+        document.getElementById('stat-total-xp').textContent = state.xp;
+        document.getElementById('stat-today-minutes').textContent = `${today.minutes || 0} min`;
+        document.getElementById('stat-week-minutes').textContent = `${weekMin} min`;
+        document.getElementById('stat-week-tasks').textContent = weekTasks;
+        document.getElementById('stat-best-challenge').textContent = state.challenges.bestMathScore;
+        document.getElementById('hm-streak').textContent = `${currentStreak} j`;
+        document.getElementById('hm-best-streak').textContent = `${bestStreak} j`;
+      }
+
+      function renderHeatmap() {
+        const grid = document.getElementById('heatmap-grid'), months = document.getElementById('heatmap-months');
+        grid.innerHTML = ''; months.innerHTML = '';
+        let totMin = 0, totSess = 0;
+        Object.values(state.daily).forEach((d) => { totMin += d.minutes || 0; totSess += d.sessions || 0; });
+        document.getElementById('hm-total-min').textContent = `${totMin} min`;
+        document.getElementById('hm-total-sessions').textContent = totSess;
+
+        const today = new Date(); today.setHours(0, 0, 0, 0);
+        const todayKey = getLocalDateKey(today);
+        const end = new Date(today); end.setDate(today.getDate() + (6 - ((today.getDay() + 6) % 7)));
+        const start = new Date(end); start.setDate(end.getDate() - (HEATMAP_WEEKS * 7 - 1));
+
+        let lastM = -1;
+        for (let w = 0; w < HEATMAP_WEEKS; w++) {
+          const wd = new Date(start); wd.setDate(start.getDate() + w * 7);
+          const ml = document.createElement('div'); ml.style.width = '16px';
+          if (wd.getMonth() !== lastM) { ml.textContent = formatMonthShort(wd); ml.style.whiteSpace = 'nowrap'; lastM = wd.getMonth(); }
+          months.appendChild(ml);
+          for (let d = 0; d < 7; d++) {
+            const cd = new Date(start); cd.setDate(start.getDate() + w * 7 + d);
+            const k = getLocalDateKey(cd);
+            const entry = state.daily[k] || {};
+            const xp = entry.xp || 0;
+            const lv = xp <= 0 ? 0 : xp < 40 ? 1 : xp < 80 ? 2 : xp < 140 ? 3 : 4;
+            const cell = document.createElement('div');
+            cell.className = `heat-cell heat-lv-${lv}${k === todayKey ? ' is-today' : ''}${cd > today ? ' is-future' : ''}`;
+            cell.addEventListener('mouseenter', (ev) => showTooltip(ev, cd, entry));
+            cell.addEventListener('mousemove', (ev) => showTooltip(ev, cd, entry));
+            cell.addEventListener('mouseleave', () => tooltip.classList.add('hidden'));
+            grid.appendChild(cell);
+          }
+        }
+      }
+
+      /* =================================================================
+         6. PAUSE DÉFI (CALCUL MENTAL + SUITES LOGIQUES)
+      ================================================================= */
+      const ch = { mode: 'math', dur: 45, diff: 'normal', running: false, endTs: 0, raf: null, score: 0, attempts: 0, combo: 0, bestCombo: 0, logicStreak: 0, cur: null, mistakes: [], bonusXp: 0 };
+
+      function genMath(diff) {
+        const ops = diff === 'easy' ? ['+', '-', '×'] : ['+', '-', '×', '÷'];
+        const op = ops[randInt(0, ops.length - 1)];
+        let a, b, answer;
+        if (op === '+') { const m = diff === 'easy' ? 25 : diff === 'normal' ? 90 : 200; a = randInt(2, m); b = randInt(2, m); answer = a + b; }
+        else if (op === '-') { const m = diff === 'easy' ? 35 : diff === 'normal' ? 100 : 180; a = randInt(5, m); b = randInt(2, m); if (diff !== 'hard' && b > a) [a, b] = [b, a]; answer = a - b; }
+        else if (op === '×') { a = randInt(2, diff === 'easy' ? 9 : diff === 'normal' ? 14 : 22); b = randInt(2, diff === 'easy' ? 9 : 12); answer = a * b; }
+        else { b = randInt(2, diff === 'normal' ? 12 : 16); answer = randInt(2, 12); a = b * answer; }
+        return { kind: 'math', prompt: `${a} ${op} ${b}`, answer, exp: `${a} ${op} ${b} = ${answer}` };
+      }
+
+      function genLogic(diff) {
+        const patterns = ['arith', 'geom', 'squares', 'diffGrow', 'fib'];
+        const p = patterns[randInt(0, patterns.length - 1)];
+        let seq = [], answer = 0, exp = '';
+        if (p === 'arith') { const s = randInt(1, 20), step = randInt(2, diff === 'hard' ? 13 : 8); seq = [0, 1, 2, 3].map((i) => s + i * step); answer = s + 4 * step; exp = `Arithmétique (+${step})`; }
+        else if (p === 'geom') { const s = randInt(1, 4), r = diff === 'hard' ? randInt(2, 3) : 2; seq = [0, 1, 2, 3].map((i) => s * Math.pow(r, i)); answer = s * Math.pow(r, 4); exp = `Géométrique (×${r})`; }
+        else if (p === 'squares') { const o = randInt(0, 4); seq = [1, 2, 3, 4].map((i) => Math.pow(i + o, 2)); answer = Math.pow(5 + o, 2); exp = 'Carrés consécutifs (n²)'; }
+        else if (p === 'diffGrow') { let c = randInt(1, 9), st = 2; for (let i = 0; i < 4; i++) { seq.push(c); c += st; st += 2; } answer = c; exp = 'Différences +2, +4, +6, +8'; }
+        else { const x = randInt(1, 5), y = randInt(2, 6); seq = [x, y, x + y, x + 2 * y]; answer = seq[2] + seq[3]; exp = 'Façon Fibonacci'; }
+        const ds = new Set(); while (ds.size < 3) { const d = randInt(-10, 10); if (d !== 0) ds.add(answer + d); }
+        return { kind: 'logic', prompt: `${seq.join(' , ')} , <span class="q-missing">?</span>`, answer, options: shuffle([answer, ...ds]), exp };
+      }
+
+      function nextQ() {
+        const useLogic = ch.mode === 'logic' || (ch.mode === 'mix' && Math.random() < 0.4);
+        ch.cur = useLogic ? genLogic(ch.diff) : genMath(ch.diff);
+        document.getElementById('ch-type-badge').textContent = useLogic ? 'Suite logique' : 'Calcul mental';
+        document.getElementById('ch-question').innerHTML = ch.cur.prompt;
+        const cl = document.getElementById('ch-logic-choices');
+        if (useLogic) {
+          cl.classList.remove('hidden'); cl.innerHTML = '';
+          ch.cur.options.forEach((opt, i) => {
+            const b = document.createElement('button');
+            b.type = 'button'; b.className = 'choice-btn';
+            b.innerHTML = `<span>${opt}</span><span class="choice-key">${i + 1}</span>`;
+            b.addEventListener('click', () => submitCh(opt));
+            cl.appendChild(b);
+          });
+        } else cl.classList.add('hidden');
+        const inp = document.getElementById('ch-answer-input');
+        inp.value = ''; inp.focus();
+      }
+
+      function submitCh(val) {
+        if (!ch.running || !ch.cur) return;
+        ch.attempts++;
+        const arena = document.getElementById('challenge-arena');
+        const fb = document.getElementById('ch-feedback');
+        if (Number(val) === ch.cur.answer) {
+          ch.score++; ch.combo++; if (ch.combo > ch.bestCombo) ch.bestCombo = ch.combo;
+          if (ch.combo % 5 === 0) ch.bonusXp += 5;
+          if (ch.cur.kind === 'logic') { ch.logicStreak++; if (ch.logicStreak > state.challenges.bestLogicStreak) state.challenges.bestLogicStreak = ch.logicStreak; }
+          playSfx('combo', ch.combo);
+          arena.classList.add('flash-ok'); fb.textContent = `Exact ! ${ch.cur.exp}`; fb.className = 'feedback-banner ok';
+          setTimeout(() => arena.classList.remove('flash-ok'), 220);
+        } else {
+          ch.combo = 0; if (ch.cur.kind === 'logic') ch.logicStreak = 0;
+          ch.mistakes.push({ p: ch.cur.prompt.replace(/<[^>]+>/g, ''), g: String(val), e: ch.cur.answer, exp: ch.cur.exp });
+          playSfx('error');
+          arena.classList.add('flash-bad'); fb.textContent = `Attendu : ${ch.cur.answer} (${ch.cur.exp})`; fb.className = 'feedback-banner bad';
+          setTimeout(() => arena.classList.remove('flash-bad'), 220);
+        }
+        document.getElementById('ch-score').textContent = ch.score;
+        document.getElementById('ch-combo').textContent = ch.combo;
+        document.getElementById('ch-mult-pill').textContent = `x${(1 + Math.floor(ch.combo / 5) * 0.2).toFixed(1)}`;
+        nextQ();
+      }
+
+      function startCh() {
+        ch.running = true; ch.score = 0; ch.attempts = 0; ch.combo = 0; ch.bestCombo = 0; ch.logicStreak = 0; ch.mistakes = []; ch.bonusXp = 0;
+        ch.endTs = Date.now() + ch.dur * 1000;
+        document.getElementById('challenge-setup-view').classList.add('hidden');
+        document.getElementById('challenge-result-view').classList.add('hidden');
+        document.getElementById('challenge-play-view').classList.remove('hidden');
+        document.getElementById('challenge-status-pill').textContent = 'En cours';
+        document.getElementById('ch-score').textContent = '0'; document.getElementById('ch-combo').textContent = '0'; document.getElementById('ch-feedback').textContent = '';
+        nextQ();
+        const loop = () => {
+          if (!ch.running) return;
+          const rem = Math.max(0, (ch.endTs - Date.now()) / 1000);
+          document.getElementById('ch-timer').textContent = `${rem.toFixed(1)}s`;
+          document.getElementById('ch-time-fill').style.width = `${(rem / ch.dur) * 100}%`;
+          if (rem <= 0) { finishCh(false); return; }
+          ch.raf = requestAnimationFrame(loop);
+        };
+        ch.raf = requestAnimationFrame(loop);
+      }
+
+      function finishCh(aborted) {
+        ch.running = false; if (ch.raf) cancelAnimationFrame(ch.raf);
+        let isRec = false;
+        if (!aborted && (ch.mode === 'math' || ch.mode === 'mix') && ch.score > state.challenges.bestMathScore) {
+          state.challenges.bestMathScore = ch.score; isRec = true;
+        }
+        const xp = ch.score * 2 + ch.bonusXp + (isRec ? 15 : 0);
+        const acc = ch.attempts ? Math.round((ch.score / ch.attempts) * 100) : 0;
+        if (!aborted || ch.score > 0) {
+          const key = getLocalDateKey(), day = ensureDay(key);
+          state.xp += xp; day.xp += xp; day.challenges += 1;
+          state.challenges.totalPlayed += 1;
+          state.challenges.history.unshift({ date: key, timestamp: new Date().toISOString(), mode: ch.mode, score: ch.score, xp });
+          if (state.challenges.history.length > 50) state.challenges.history.pop();
+          saveState();
+        }
+        document.getElementById('challenge-play-view').classList.add('hidden');
+        document.getElementById('challenge-result-view').classList.remove('hidden');
+        document.getElementById('challenge-status-pill').textContent = 'Terminé';
+        document.getElementById('res-score').textContent = ch.score;
+        document.getElementById('res-accuracy').textContent = `${acc}%`;
+        document.getElementById('res-combo').textContent = ch.bestCombo;
+        document.getElementById('res-xp').textContent = `+${xp}`;
+        document.getElementById('ch-record-badge').classList.toggle('hidden', !isRec);
+        const mw = document.getElementById('res-mistakes-wrap'), ml = document.getElementById('res-mistakes-list');
+        if (ch.mistakes.length) {
+          mw.classList.remove('hidden');
+          ml.innerHTML = ch.mistakes.map((m) => `<div class="mistake-item"><span>${escapeHTML(m.p)} = <strong>${m.e}</strong> (${escapeHTML(m.g)})</span><span style="color:var(--text-secondary);">${escapeHTML(m.exp)}</span></div>`).join('');
+        } else mw.classList.add('hidden');
+        if (xp > 0) showToast(`+${xp} XP — Sprint terminé`, isRec ? 'amber' : 'green');
+        renderAll();
+      }
+
+      function renderChallengeRecords() {
+        document.getElementById('rec-math').textContent = state.challenges.bestMathScore;
+        document.getElementById('rec-logic').textContent = state.challenges.bestLogicStreak;
+        document.getElementById('rec-runs').textContent = state.challenges.totalPlayed;
+        const keys7 = new Set(getLast7DaysKeys());
+        const wXp = state.challenges.history.filter((h) => keys7.has(h.date)).reduce((s, h) => s + (h.xp || 0), 0);
+        document.getElementById('rec-week-xp').textContent = wXp;
+        const list = document.getElementById('ch-history-list');
+        const last = state.challenges.history.slice(0, 6);
+        list.innerHTML = last.length ? last.map((r) => `<div class="history-row"><span>${escapeHTML(r.mode)} · ${r.date}</span><span style="color:var(--green-bright);">${r.score} pts (+${r.xp} XP)</span></div>`).join('') : '<div class="empty-state" style="padding:14px;">Aucun run.</div>';
+      }
+
+      document.querySelectorAll('.ch-mode-btn').forEach((b) => b.addEventListener('click', () => { ch.mode = b.dataset.mode; document.querySelectorAll('.ch-mode-btn').forEach((x) => x.classList.toggle('active', x === b)); }));
+      document.querySelectorAll('.ch-dur-btn').forEach((b) => b.addEventListener('click', () => { ch.dur = Number(b.dataset.dur); document.querySelectorAll('.ch-dur-btn').forEach((x) => x.classList.toggle('active', x === b)); }));
+      document.querySelectorAll('.ch-diff-btn').forEach((b) => b.addEventListener('click', () => { ch.diff = b.dataset.diff; document.querySelectorAll('.ch-diff-btn').forEach((x) => x.classList.toggle('active', x === b)); }));
+      document.getElementById('challenge-start-btn').addEventListener('click', startCh);
+      document.getElementById('res-replay-btn').addEventListener('click', startCh);
+      document.getElementById('res-setup-btn').addEventListener('click', () => { document.getElementById('challenge-result-view').classList.add('hidden'); document.getElementById('challenge-setup-view').classList.remove('hidden'); });
+      document.getElementById('challenge-back-dashboard-btn').addEventListener('click', () => switchTab('dashboard'));
+      document.getElementById('res-back-focus-btn').addEventListener('click', () => switchTab('dashboard'));
+      document.getElementById('ch-skip-btn').addEventListener('click', () => { ch.combo = 0; nextQ(); });
+      document.getElementById('ch-quit-btn').addEventListener('click', () => finishCh(true));
+      const chInp = document.getElementById('ch-answer-input');
+      chInp.addEventListener('input', () => { const v = chInp.value.trim(); if (ch.running && ch.cur && v !== '' && v !== '-' && Number(v) === ch.cur.answer) submitCh(v); });
+      chInp.addEventListener('keydown', (e) => { if (e.key === 'Enter' && ch.running && chInp.value.trim() !== '') { e.preventDefault(); submitCh(chInp.value.trim()); } });
+      window.addEventListener('keydown', (e) => {
+        if (!ch.running || activeTab !== 'challenge' || !ch.cur || ch.cur.kind !== 'logic') return;
+        if (document.activeElement === chInp) return;
+        if (['1', '2', '3', '4'].includes(e.key)) {
+          const opt = ch.cur.options[Number(e.key) - 1];
+          if (opt !== undefined) { e.preventDefault(); submitCh(opt); }
+        }
+      });
+
+      /* =================================================================
+         7. MODULE SYNC GITHUB GIST SECRET & DISCORD
+      ================================================================= */
+      function loadSyncConfig() {
+        try {
+          const raw = localStorage.getItem(SYNC_CONFIG_KEY);
+          if (raw) return JSON.parse(raw);
+        } catch (err) {}
+        return { token: '', gistId: '', filename: 'focusdeck-data.json', autoSync: false, lastSync: null, logs: [] };
+      }
+      let syncConfig = loadSyncConfig();
+      let autoSyncTimer = null;
+
+      function saveSyncConfig() {
+        try { localStorage.setItem(SYNC_CONFIG_KEY, JSON.stringify(syncConfig)); } catch (err) {}
+      }
+
+      function setSyncBadge(status, label) {
+        const b = document.getElementById('header-sync-badge');
+        b.className = `sync-badge${status ? ` ${status}` : ''}`;
+        document.getElementById('header-sync-label').textContent = label;
+      }
+
+      function logSyncEvent(msg, ok = true) {
+        const time = new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+        syncConfig.logs.unshift({ time, msg, ok });
+        syncConfig.logs = syncConfig.logs.slice(0, 5);
+        saveSyncConfig();
+        renderSyncUI();
+      }
+
+      function renderSyncUI() {
+        document.getElementById('sync-token-input').value = syncConfig.token || '';
+        document.getElementById('sync-gist-id-input').value = syncConfig.gistId || '';
+        document.getElementById('sync-filename-input').value = syncConfig.filename || 'focusdeck-data.json';
+        document.getElementById('sync-autosync-toggle').checked = Boolean(syncConfig.autoSync);
+        document.getElementById('sync-last-time').textContent = syncConfig.lastSync
+          ? `Dernière synchro : ${new Date(syncConfig.lastSync).toLocaleString('fr-FR')}`
+          : 'Jamais synchronisé';
+
+        const logBox = document.getElementById('sync-log-list');
+        logBox.innerHTML = syncConfig.logs.length
+          ? syncConfig.logs.map((l) => `<div class="history-row"><span style="color:${l.ok ? 'var(--green-bright)' : 'var(--danger)'};">[${l.time}]</span><span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHTML(l.msg)}</span></div>`).join('')
+          : '<div class="empty-state" style="padding:12px;">Aucun événement de synchro.</div>';
+
+        if (!syncConfig.token) setSyncBadge('', 'Local');
+        else if (syncConfig.lastSync) setSyncBadge('ok', 'Synchronisé');
+      }
+
+      function readFormSyncConfig() {
+        syncConfig.token = document.getElementById('sync-token-input').value.trim();
+        syncConfig.gistId = document.getElementById('sync-gist-id-input').value.trim();
+        syncConfig.filename = document.getElementById('sync-filename-input').value.trim() || 'focusdeck-data.json';
+        syncConfig.autoSync = document.getElementById('sync-autosync-toggle').checked;
+        saveSyncConfig();
+      }
+
+      function ghHeaders(token) {
+        return {
+          Accept: 'application/vnd.github+json',
+          Authorization: `Bearer ${token}`,
+          'X-GitHub-Api-Version': '2022-11-28',
+          'Content-Type': 'application/json',
+        };
+      }
+
+      function explainGhError(status) {
+        if (status === 401) return 'Erreur 401 : token GitHub invalide ou expiré.';
+        if (status === 403) return 'Erreur 403 : scope "gist" manquant ou limite de requêtes atteinte.';
+        if (status === 404) return 'Erreur 404 : Gist introuvable (vérifie l’ID).';
+        return `Erreur HTTP ${status}.`;
+      }
+
+      async function pushToGist() {
+        readFormSyncConfig();
+        if (!syncConfig.token) { showToast('Ajoute d’abord ton token GitHub', 'danger'); return; }
+        setSyncBadge('syncing', 'Sync...');
+        const payload = {
+          description: 'FocusDeck v3.0 — Sauvegarde secrète',
+          files: { [syncConfig.filename]: { content: JSON.stringify(state, null, 2) } },
+        };
+        try {
+          const isCreate = !syncConfig.gistId;
+          const url = isCreate ? 'https://api.github.com/gists' : `https://api.github.com/gists/${encodeURIComponent(syncConfig.gistId)}`;
+          if (isCreate) payload.public = false;
+          const res = await fetch(url, { method: isCreate ? 'POST' : 'PATCH', headers: ghHeaders(syncConfig.token), body: JSON.stringify(payload) });
+          if (!res.ok) throw new Error(explainGhError(res.status));
+          const data = await res.json();
+          if (isCreate && data.id) syncConfig.gistId = data.id;
+          syncConfig.lastSync = new Date().toISOString();
+          saveSyncConfig();
+          setSyncBadge('ok', 'Synchronisé');
+          logSyncEvent(isCreate ? `Gist secret créé & poussé (${syncConfig.gistId})` : 'Push Gist réussi', true);
+          showToast(isCreate ? 'Gist secret créé & synchronisé !' : 'Push vers Gist réussi', 'green');
+        } catch (err) {
+          setSyncBadge('error', 'Erreur');
+          logSyncEvent(err.message || 'Erreur réseau/CORS', false);
+          showToast(err.message || 'Erreur de synchronisation', 'danger');
+        }
+      }
+
+      function scheduleAutoSync() {
+        if (autoSyncTimer) clearTimeout(autoSyncTimer);
+        autoSyncTimer = setTimeout(() => { pushToGist(); }, 3000);
+      }
+
+      document.getElementById('sync-toggle-token-btn').addEventListener('click', (e) => {
+        const inp = document.getElementById('sync-token-input');
+        inp.type = inp.type === 'password' ? 'text' : 'password';
+        e.target.textContent = inp.type === 'password' ? 'Afficher' : 'Masquer';
+      });
+      document.getElementById('sync-save-cfg-btn').addEventListener('click', () => {
+        readFormSyncConfig();
+        renderSyncUI();
+        showToast('Configuration de synchro enregistrée', 'blue');
+      });
+      document.getElementById('sync-push-btn').addEventListener('click', pushToGist);
+      document.getElementById('sync-test-btn').addEventListener('click', async () => {
+        readFormSyncConfig();
+        if (!syncConfig.token) { showToast('Token requis', 'danger'); return; }
+        setSyncBadge('syncing', 'Sync...');
+        try {
+          const url = syncConfig.gistId ? `https://api.github.com/gists/${encodeURIComponent(syncConfig.gistId)}` : 'https://api.github.com/user';
+          const res = await fetch(url, { headers: ghHeaders(syncConfig.token) });
+          if (!res.ok) throw new Error(explainGhError(res.status));
+          const data = await res.json();
+          setSyncBadge('ok', 'Synchronisé');
+          logSyncEvent(`Connexion OK (${data.login || data.id})`, true);
+          showToast('Connexion GitHub réussie !', 'green');
+        } catch (err) {
+          setSyncBadge('error', 'Erreur');
+          logSyncEvent(err.message || 'Erreur réseau', false);
+          showToast(err.message || 'Échec du test', 'danger');
+        }
+      });
+      document.getElementById('sync-pull-btn').addEventListener('click', async () => {
+        readFormSyncConfig();
+        if (!syncConfig.token || !syncConfig.gistId) { showToast('Token et ID du Gist requis pour Pull', 'danger'); return; }
+        setSyncBadge('syncing', 'Sync...');
+        try {
+          const res = await fetch(`https://api.github.com/gists/${encodeURIComponent(syncConfig.gistId)}`, { headers: ghHeaders(syncConfig.token) });
+          if (!res.ok) throw new Error(explainGhError(res.status));
+          const data = await res.json();
+          const content = data.files?.[syncConfig.filename]?.content;
+          if (!content) throw new Error(`Fichier "${syncConfig.filename}" introuvable dans le Gist.`);
+          const remote = migrateState(JSON.parse(content));
+          setSyncBadge('ok', 'Synchronisé');
+          openConfirm({
+            title: 'Remplacer les données locales ?',
+            message: `Local : ${state.xp} XP (${state.updatedAt.slice(0, 10)})\nDistant : ${remote.xp} XP (${remote.updatedAt.slice(0, 10)})\n\nLes données locales seront écrasées.`,
+            okLabel: 'Appliquer le Pull',
+            danger: false,
+            onConfirm: () => {
+              state = remote;
+              syncConfig.lastSync = new Date().toISOString();
+              saveSyncConfig();
+              saveState(false);
+              logSyncEvent('Pull depuis Gist appliqué', true);
+              renderAll();
+              showToast('Données distantes chargées !', 'green');
+            },
+          });
+        } catch (err) {
+          setSyncBadge('error', 'Erreur');
+          logSyncEvent(err.message || 'Erreur Pull', false);
+          showToast(err.message || 'Erreur Pull', 'danger');
+        }
+      });
+      document.getElementById('sync-clear-cfg-btn').addEventListener('click', () => {
+        openConfirm({
+          title: 'Déconnecter GitHub Gist ?',
+          message: 'Supprime le token et la configuration de synchro du navigateur (tes données FocusDeck restent intactes).',
+          okLabel: 'Déconnecter',
+          danger: true,
+          onConfirm: () => {
+            syncConfig = { token: '', gistId: '', filename: 'focusdeck-data.json', autoSync: false, lastSync: null, logs: [] };
+            saveSyncConfig();
+            setSyncBadge('', 'Local');
+            renderSyncUI();
+            showToast('Configuration GitHub effacée', 'blue');
+          },
+        });
+      });
+
+      /* Aperçu Embed Discord en direct */
+      function renderDiscordPreview() {
+        const keys7 = getLast7DaysKeys();
+        const set7 = new Set(keys7);
+        const mins7 = keys7.reduce((s, k) => s + (state.daily[k]?.minutes || 0), 0);
+        const tasks7 = keys7.reduce((s, k) => s + (state.daily[k]?.tasksDone || 0), 0);
+        const ch7 = keys7.reduce((s, k) => s + (state.daily[k]?.challenges || 0), 0);
+        const { currentStreak } = computeStreaks();
+
+        const tagTotals = {};
+        state.sessions.filter((s) => set7.has(s.date)).forEach((s) => {
+          const t = s.tag || 'Focus';
+          tagTotals[t] = (tagTotals[t] || 0) + (s.minutes || 0);
+        });
+        const topEntry = Object.entries(tagTotals).sort((a, b) => b[1] - a[1])[0];
+
+        document.getElementById('disc-focus').textContent = `${mins7} min`;
+        document.getElementById('disc-xp').textContent = `LVL ${computeLevel(state.xp)} (${state.xp} XP)`;
+        document.getElementById('disc-tasks').textContent = `${tasks7} terminée(s)`;
+        document.getElementById('disc-streak').textContent = `${currentStreak} jour(s)`;
+        document.getElementById('disc-top-tag').textContent = topEntry ? `${topEntry[0]} (${topEntry[1]} min)` : 'Aucune';
+        document.getElementById('disc-challenge').textContent = `${ch7} partie(s) · rec ${state.challenges.bestMathScore}`;
+
+        const maxMin = Math.max(25, ...keys7.map((k) => state.daily[k]?.minutes || 0));
+        const dayNames = ['Dim', 'Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam'];
+        const lines = keys7.map((k) => {
+          const m = state.daily[k]?.minutes || 0;
+          const filled = Math.round((m / maxMin) * 10);
+          const bar = '█'.repeat(filled) + '░'.repeat(10 - filled);
+          return `${dayNames[parseDateKey(k).getDay()]}  ${bar}  ${String(m).padStart(3, ' ')}m`;
+        });
+        document.getElementById('disc-ascii').textContent = lines.join('\n');
+      }
+
+      /* Kit d'automatisation (Python + GitHub Actions YAML) */
+      const WEEKLY_RECAP_PY = [
+        '#!/usr/bin/env python3',
+        '"""FocusDeck v3.0 — Bilan hebdomadaire Discord (stdlib uniquement)."""',
+        'import json',
+        'import os',
+        'import urllib.request',
+        'import urllib.error',
+        'from datetime import datetime, timedelta, timezone',
+        '',
+        'try:',
+        '    from zoneinfo import ZoneInfo',
+        '    PARIS_TZ = ZoneInfo("Europe/Paris")',
+        'except Exception:',
+        '    PARIS_TZ = timezone(timedelta(hours=1))',
+        '',
+        'USER_AGENT = "FocusDeck-WeeklyRecap/1.0"',
+        'XP_PER_LEVEL = 250',
+        '',
+        '',
+        'def fetch_gist_data(gist_id, token, filename):',
+        '    url = f"https://api.github.com/gists/{gist_id}"',
+        '    req = urllib.request.Request(url, headers={',
+        '        "Accept": "application/vnd.github+json",',
+        '        "Authorization": f"Bearer {token}",',
+        '        "X-GitHub-Api-Version": "2022-11-28",',
+        '        "User-Agent": USER_AGENT,',
+        '    })',
+        '    with urllib.request.urlopen(req, timeout=20) as resp:',
+        '        payload = json.loads(resp.read().decode("utf-8"))',
+        '    content = payload["files"][filename]["content"]',
+        '    return json.loads(content)',
+        '',
+        '',
+        'def compute_streak(daily, today):',
+        '    def active(d):',
+        '        return bool(d and (d.get("minutes", 0) > 0 or d.get("xp", 0) > 0 or d.get("tasksDone", 0) > 0 or d.get("challenges", 0) > 0))',
+        '    cur = today',
+        '    if not active(daily.get(cur.strftime("%Y-%m-%d"))):',
+        '        cur -= timedelta(days=1)',
+        '    streak = 0',
+        '    while active(daily.get(cur.strftime("%Y-%m-%d"))):',
+        '        streak += 1',
+        '        cur -= timedelta(days=1)',
+        '    return streak',
+        '',
+        '',
+        'def build_embed(data):',
+        '    now = datetime.now(PARIS_TZ).date()',
+        '    keys7 = [(now - timedelta(days=i)).strftime("%Y-%m-%d") for i in range(6, -1, -1)]',
+        '    daily = data.get("daily", {})',
+        '    xp = int(data.get("xp", 0))',
+        '    level = 1 + xp // XP_PER_LEVEL',
+        '    mins7 = sum(daily.get(k, {}).get("minutes", 0) for k in keys7)',
+        '    tasks7 = sum(daily.get(k, {}).get("tasksDone", 0) for k in keys7)',
+        '    ch7 = sum(daily.get(k, {}).get("challenges", 0) for k in keys7)',
+        '    streak = compute_streak(daily, now)',
+        '    tags = {}',
+        '    for s in data.get("sessions", []):',
+        '        if s.get("date") in keys7:',
+        '            t = s.get("tag") or "Focus"',
+        '            tags[t] = tags.get(t, 0) + int(s.get("minutes", 0))',
+        '    top_tag = max(tags.items(), key=lambda kv: kv[1]) if tags else None',
+        '    top_str = f"{top_tag[0]} ({top_tag[1]} min)" if top_tag else "Aucune"',
+        '    best_math = data.get("challenges", {}).get("bestMathScore", 0)',
+        '    day_names = ["Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim"]',
+        '    max_min = max(25, max(daily.get(k, {}).get("minutes", 0) for k in keys7))',
+        '    lines = []',
+        '    for k in keys7:',
+        '        d_obj = datetime.strptime(k, "%Y-%m-%d").date()',
+        '        m = daily.get(k, {}).get("minutes", 0)',
+        '        filled = round((m / max_min) * 10)',
+        '        bar = "\\u2588" * filled + "\\u2591" * (10 - filled)',
+        '        lines.append(f"{day_names[d_obj.weekday()]}  {bar}  {m:3d}m")',
+        '    return {',
+        '        "embeds": [{',
+        '            "title": "Bilan FocusDeck de la semaine",',
+        '            "color": 0x3FB950,',
+        '            "description": "```\\n" + "\\n".join(lines) + "\\n```",',
+        '            "fields": [',
+        '                {"name": "Focus", "value": f"{mins7} min", "inline": True},',
+        '                {"name": "XP & Niveau", "value": f"LVL {level} ({xp} XP)", "inline": True},',
+        '                {"name": "Taches", "value": f"{tasks7} terminee(s)", "inline": True},',
+        '                {"name": "Serie", "value": f"{streak} jour(s)", "inline": True},',
+        '                {"name": "Categorie principale", "value": top_str, "inline": True},',
+        '                {"name": "Pause defi", "value": f"{ch7} partie(s) | rec {best_math}", "inline": True},',
+        '            ],',
+        '            "footer": {"text": "FocusDeck v3.0 - GitHub Actions"},',
+        '        }]',
+        '    }',
+        '',
+        '',
+        'def post_discord(webhook_url, payload):',
+        '    body = json.dumps(payload).encode("utf-8")',
+        '    req = urllib.request.Request(webhook_url, data=body, method="POST", headers={',
+        '        "Content-Type": "application/json",',
+        '        "User-Agent": USER_AGENT,',
+        '    })',
+        '    with urllib.request.urlopen(req, timeout=20) as resp:',
+        '        if resp.status not in (200, 204):',
+        '            raise RuntimeError(f"Discord HTTP {resp.status}")',
+        '',
+        '',
+        'def main():',
+        '    gist_id = os.environ["GIST_ID"]',
+        '    gist_token = os.environ["GIST_TOKEN"]',
+        '    filename = os.environ.get("GIST_FILENAME", "focusdeck-data.json")',
+        '    webhook = os.environ.get("DISCORD_WEBHOOK_URL", "")',
+        '    dry_run = os.environ.get("DRY_RUN", "0") == "1"',
+        '    data = fetch_gist_data(gist_id, gist_token, filename)',
+        '    embed = build_embed(data)',
+        '    if dry_run or not webhook:',
+        '        print(json.dumps(embed, indent=2, ensure_ascii=False))',
+        '        return',
+        '    post_discord(webhook, embed)',
+        '    print("Bilan envoye sur Discord avec succes.")',
+        '',
+        '',
+        'if __name__ == "__main__":',
+        '    main()',
+      ].join('\n');
+
+      const WEEKLY_RECAP_YML = [
+        'name: Weekly FocusDeck Recap',
+        '',
+        'on:',
+        '  schedule:',
+        '    - cron: "0 19 * * 0"',
+        '  workflow_dispatch:',
+        '',
+        'jobs:',
+        '  send-recap:',
+        '    runs-on: ubuntu-latest',
+        '    steps:',
+        '      - uses: actions/checkout@v4',
+        '      - uses: actions/setup-python@v5',
+        '        with:',
+        '          python-version: "3.12"',
+        '      - name: Generer et envoyer le bilan Discord',
+        '        env:',
+        '          GIST_ID: ${{ secrets.GIST_ID }}',
+        '          GIST_TOKEN: ${{ secrets.GIST_TOKEN }}',
+        '          GIST_FILENAME: ${{ secrets.GIST_FILENAME }}',
+        '          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}',
+        '        run: python scripts/weekly_recap.py',
+      ].join('\n');
+
+      let activeKit = 'py';
+      function renderKit() {
+        document.querySelectorAll('.kit-tab').forEach((b) => b.classList.toggle('active', b.dataset.kit === activeKit));
+        const isGuide = activeKit === 'guide';
+        document.getElementById('kit-guide-view').classList.toggle('hidden', !isGuide);
+        document.getElementById('kit-code-view').classList.toggle('hidden', isGuide);
+        document.getElementById('kit-actions-row').classList.toggle('hidden', isGuide);
+        if (!isGuide) {
+          document.getElementById('kit-code-view').textContent = activeKit === 'py' ? WEEKLY_RECAP_PY : WEEKLY_RECAP_YML;
+        }
+      }
+      document.querySelectorAll('.kit-tab').forEach((b) => b.addEventListener('click', () => { activeKit = b.dataset.kit; renderKit(); }));
+      document.getElementById('kit-copy-btn').addEventListener('click', async () => {
+        const text = activeKit === 'py' ? WEEKLY_RECAP_PY : WEEKLY_RECAP_YML;
+        try { await navigator.clipboard.writeText(text); } catch (err) {
+          const ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove();
+        }
+        showToast('Fichier copié dans le presse-papiers', 'green');
+      });
+      document.getElementById('kit-download-btn').addEventListener('click', () => {
+        const text = activeKit === 'py' ? WEEKLY_RECAP_PY : WEEKLY_RECAP_YML;
+        const name = activeKit === 'py' ? 'weekly_recap.py' : 'weekly-recap.yml';
+        const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a'); a.href = url; a.download = name; a.click(); URL.revokeObjectURL(url);
+      });
+
+      /* =================================================================
+         8. ONGLET DONNÉES (EXPORT / IMPORT / DÉMO / RESET 2 ÉTAPES)
+      ================================================================= */
+      function renderDataPreview() {
+        document.getElementById('data-json-preview').textContent = JSON.stringify({
+          schemaVersion: state.schemaVersion,
+          updatedAt: state.updatedAt,
+          xp: state.xp,
+          level: computeLevel(state.xp),
+          sessions: state.sessions.length,
+          tasks: state.tasks.length,
+          dailyKeys: Object.keys(state.daily).length,
+          challenges: { bestMathScore: state.challenges.bestMathScore, bestLogicStreak: state.challenges.bestLogicStreak, totalPlayed: state.challenges.totalPlayed },
+          youtubeFavorites: state.youtubeFavorites.length,
+        }, null, 2);
+      }
+
+      document.getElementById('data-export-btn').addEventListener('click', () => {
+        const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a'); a.href = url; a.download = `focusdeck-backup-${getLocalDateKey()}.json`; a.click(); URL.revokeObjectURL(url);
+        showToast('Export JSON v3 téléchargé (sans token)', 'blue');
+      });
+      document.getElementById('data-import-input').addEventListener('change', (e) => {
+        const f = e.target.files?.[0]; if (!f) return;
+        const r = new FileReader();
+        r.onload = (ev) => {
+          try {
+            const migrated = migrateState(JSON.parse(String(ev.target.result)));
+            openConfirm({
+              title: 'Importer cette sauvegarde ?',
+              message: `XP : ${migrated.xp}\nTâches : ${migrated.tasks.length}\nSessions : ${migrated.sessions.length}\nJours suivis : ${Object.keys(migrated.daily).length}`,
+              okLabel: 'Importer',
+              danger: false,
+              onConfirm: () => { state = migrated; saveState(); renderAll(); renderDataPreview(); showToast('Sauvegarde importée', 'green'); },
+            });
+          } catch (err) { showToast('Fichier JSON invalide', 'danger'); }
+        };
+        r.readAsText(f); e.target.value = '';
+      });
+
+      document.getElementById('data-demo-btn').addEventListener('click', () => {
+        openConfirm({
+          title: 'Charger la démo réaliste (16 semaines) ?',
+          message: 'Remplace les données locales par un historique riche pour tester la heatmap et l’aperçu Discord.',
+          okLabel: 'Charger démo',
+          danger: false,
+          onConfirm: () => {
+            const demo = createDefaultState();
+            const tags = ['Maths', 'Physique', 'Code', 'Anglais'];
+            const today = new Date(); today.setHours(0, 0, 0, 0);
+            for (let i = 111; i >= 0; i--) {
+              if (Math.random() > 0.28 || i < 7) {
+                const d = new Date(today); d.setDate(today.getDate() - i);
+                const k = getLocalDateKey(d);
+                const sessions = randInt(1, 3);
+                const mins = sessions * 25;
+                const tasksDone = randInt(0, 3);
+                const challenges = randInt(0, 2);
+                const xp = mins * 2 + tasksDone * 25 + challenges * 18;
+                demo.daily[k] = { minutes: mins, xp, sessions, tasksDone, challenges };
+                demo.xp += xp;
+                if (i < 14) {
+                  demo.sessions.push({ id: `sd-${i}`, date: k, timestamp: d.toISOString(), minutes: mins, xp: mins * 2, tag: tags[randInt(0, tags.length - 1)], type: 'focus' });
+                }
+              }
+            }
+            demo.tasks = [
+              { id: 'dt1', title: 'Finir le TP JavaScript asynchrone', tag: 'Code', size: 'L', xp: 50, done: false, createdAt: new Date().toISOString(), completedAt: null },
+              { id: 'dt2', title: 'Exercices suites géométriques', tag: 'Maths', size: 'M', xp: 25, done: true, createdAt: new Date().toISOString(), completedAt: new Date().toISOString() },
+              { id: 'dt3', title: 'Fiches vocabulaire anglais', tag: 'Anglais', size: 'S', xp: 10, done: false, createdAt: new Date().toISOString(), completedAt: null },
+            ];
+            demo.challenges = {
+              bestMathScore: 21, bestLogicStreak: 8, totalPlayed: 14,
+              history: [{ date: getLocalDateKey(today), timestamp: new Date().toISOString(), mode: 'math', score: 21, xp: 62 }],
+            };
+            state = demo; saveState(); renderAll(); renderDataPreview(); showToast('Démo réaliste chargée !', 'blue');
+          },
+        });
+      });
+
+      document.getElementById('data-reset-btn').addEventListener('click', () => {
+        openConfirm({
+          title: 'Tout effacer (étape 1/2) ?',
+          message: 'Cette action va réinitialiser ton XP, tes tâches, tes sessions et tes records locaux.',
+          okLabel: 'Continuer',
+          danger: true,
+          onConfirm: () => {
+            openConfirm({
+              title: 'Dernière confirmation (étape 2/2)',
+              message: 'Es-tu certain ? Toutes les données locales de FocusDeck v3.0 seront définitivement supprimées.',
+              okLabel: 'Supprimer définitivement',
+              danger: true,
+              onConfirm: () => {
+                state = createDefaultState();
+                saveState(false);
+                applyTimer('focus', '25-5');
+                renderAll(); renderDataPreview();
+                showToast('Données locales effacées', 'danger');
+              },
+            });
+          },
+        });
+      });
+
+      /* =================================================================
+         INITIALISATION
+      ================================================================= */
+      function renderAll() {
+        renderHeaderAndStats();
+        renderTimer();
+        renderTasks();
+        renderHeatmap();
+        renderChallengeRecords();
+        renderYtFavorites();
+        renderSyncUI();
+        renderDiscordPreview();
+        renderKit();
+        renderAmbianceUI();
+        checkYouTubeEnv();
+      }
+
+      window.addEventListener('click', (e) => {
+        if (!e.target.classList.contains('heat-cell')) tooltip.classList.add('hidden');
+      });
+
+      renderAll();
+    })();
+  </script>
+</body>
+</html>

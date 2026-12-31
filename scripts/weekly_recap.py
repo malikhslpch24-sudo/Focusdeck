@@ -26,7 +26,10 @@ def fetch_gist_data(gist_id, token, filename):
     })
     with urllib.request.urlopen(req, timeout=20) as resp:
         payload = json.loads(resp.read().decode("utf-8"))
-    content = payload["files"][filename]["content"]
+    files = payload.get("files", {})
+    target = filename if filename and filename in files else next(iter(files))
+    content = files[target]["content"]
+
     return json.loads(content)
 
 
